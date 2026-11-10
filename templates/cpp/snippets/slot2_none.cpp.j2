@@ -1,0 +1,12 @@
+// Slot 2: Disabled (empty)
+// No ETW/AMSI/anti-sandbox code — KHÔNG được tự nhận PASSED.
+// stage_2_skipped=true -> main() emit STAGE_2_SKIPPED ("not_attempted" —
+// fact trung thực: không có evasion nào được áp dụng, không phải FAILED).
+// Telemetry vẫn cap furthest_stage tại đây -> bottleneck=slot_2 ->
+// UCB phải thử tactic evasion thật cho slot này.
+
+void run_stage_2(PayloadContext* ctx) {
+    DBG("[STAGE_2: DISABLED - no evasion applied]\n");
+    ctx->stage_2_skipped = true;
+    ctx->stage_2_ok = false;
+}

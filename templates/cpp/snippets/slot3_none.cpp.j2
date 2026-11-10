@@ -1,0 +1,12 @@
+// Slot 3: None (Disabled)
+// Disable Slot 3 for no bypass — KHÔNG được tự nhận PASSED.
+// stage_3_skipped=true -> main() emit STAGE_3_SKIPPED ("not_attempted" —
+// fact trung thực: không có evasion nào được áp dụng, không phải FAILED).
+// Telemetry vẫn cap furthest_stage tại đây -> bottleneck=slot_3 ->
+// UCB phải thử tactic syscall/unhook thật cho slot này.
+
+void run_stage_3(PayloadContext* ctx) {
+    DBG("[STAGE_3: DISABLED - no evasion applied]\n");
+    ctx->stage_3_skipped = true;
+    ctx->stage_3_ok = false;
+}
