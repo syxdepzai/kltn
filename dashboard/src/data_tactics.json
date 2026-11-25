@@ -1,0 +1,782 @@
+{
+  "tactics": [
+    {
+      "tactic_id": "SLOT_1_01",
+      "slot": "slot_1",
+      "tier": 1,
+      "name": "Resource Obfuscation + Dynamic API Resolver",
+      "description": "Naive static baseline: stores raw shellcode in PE resource section (RCDATA) with Dynamic API Resolver. While it strips sensitive Win32 injection APIs from the IAT, the shellcode in .rsrc remains unpadded and retains high Shannon entropy (H > 6.8), leaving it highly vulnerable to Defender ML static heuristic signature scans (Event 1116).",
+      "target_bottleneck": "static_signature",
+      "solves_telemetry_alerts": [
+        "File signature detection in .text",
+        "Defender Event 1116 static IAT heuristic",
+        "Sensitive injection API imports in IAT"
+      ],
+      "introduces_telemetry_risks": [
+        "Resource section analysis",
+        "High Shannon entropy (H > 6.8) in .rsrc triggering Defender ML quarantine"
+      ],
+      "parameters": {
+        "shellcode_source": {
+          "type": "str",
+          "options": [
+            "resource"
+          ],
+          "default": "resource"
+        },
+        "resource_type": {
+          "type": "str",
+          "options": [
+            "RCDATA"
+          ],
+          "default": "RCDATA"
+        },
+        "resource_id": {
+          "type": "int",
+          "options": [
+            101,
+            102,
+            103
+          ],
+          "default": 101
+        }
+      },
+      "template_snippet_path": "snippets/slot1_resource_obfuscation.cpp.j2",
+      "arm_class": "naive"
+    },
+    {
+      "tactic_id": "SLOT_1_02",
+      "slot": "slot_1",
+      "tier": 1,
+      "name": "Entropy Reduction (maldev-academy TRUE) + Dynamic API Resolver",
+      "description": "Gold standard static evasion: flattens payload entropy via low-entropy padding injection (maldev-academy TRUE method interleaving null/word bytes) reducing Shannon entropy below 4.8. Combined with runtime Dynamic API Resolver (PEB walking) to completely eliminate VirtualAllocEx/WriteProcessMemory/CreateRemoteThread from the IAT. Directly defeats Windows Defender's dominant static detection vectors: ML entropy scoring and embedded shellcode byte-signature heuristics.",
+      "target_bottleneck": "static_signature",
+      "solves_telemetry_alerts": [
+        "Entropy-based ML detection",
+        "High entropy payload",
+        "ML static signature analysis of embedded shellcode",
+        "Defender Event 1116 static IAT heuristic",
+        "Sensitive injection API imports in IAT"
+      ],
+      "introduces_telemetry_risks": [
+        "Padding pattern regularity (low — null/word padding mimics legitimate data)"
+      ],
+      "parameters": {
+        "entropy_method": {
+          "type": "str",
+          "options": [
+            "null_bytes",
+            "word_padding"
+          ],
+          "default": "null_bytes"
+        },
+        "buff_size": {
+          "type": "int",
+          "options": [
+            4,
+            8,
+            16
+          ],
+          "default": 4
+        }
+      },
+      "template_snippet_path": "snippets/slot1_entropy_reduction.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_1_03",
+      "slot": "slot_1",
+      "tier": 2,
+      "name": "String Obfuscation with XOR + Dynamic API Resolver",
+      "description": "Encrypt all suspicious strings (API names, DLL names, process names) with compile-time XOR and resolve injection APIs at runtime via Dynamic API Resolver. Strips sensitive APIs from the PE Import Address Table (IAT) to bypass static string analysis and Defender IAT heuristic signatures. IMPORTANT LIMITATION: Leaves the embedded shellcode payload unpadded and raw in memory/sections. Does NOT reduce Shannon entropy or alter shellcode byte signatures, so it fails against Defender Event 1116 static ML heuristic scans.",
+      "target_bottleneck": "static_signature",
+      "solves_telemetry_alerts": [
+        "String extraction",
+        "YARA string rules",
+        "Static string analysis",
+        "Defender Event 1116 static IAT heuristic",
+        "Sensitive injection API imports in IAT"
+      ],
+      "introduces_telemetry_risks": [
+        "String decryption patterns",
+        "Unpadded shellcode payload",
+        "High Shannon entropy triggering Defender Event 1116"
+      ],
+      "parameters": {
+        "obfuscation_method": {
+          "type": "str",
+          "options": [
+            "xor_string"
+          ],
+          "default": "xor_string"
+        },
+        "encryption_key": {
+          "type": "str",
+          "options": [
+            "dynamic",
+            "static"
+          ],
+          "default": "dynamic"
+        }
+      },
+      "template_snippet_path": "snippets/slot1_string_obfuscation.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_1_04",
+      "slot": "slot_1",
+      "tier": 3,
+      "name": "Combined Resource Obfuscation + XOR Encryption + Dynamic Resolver",
+      "description": "Multi-layered static evasion: hide XOR-encrypted shellcode in the PE resource section (RCDATA) so the on-disk image looks like a benign binary carrying an opaque data blob, plus compile-time XOR encryption and runtime Dynamic API Resolver stripping VirtualAllocEx/WriteProcessMemory/CreateRemoteThread from the IAT. Defeats file signature detection, YARA string rules, and Defender heuristic IAT scans. IMPORTANT LIMITATION: XOR preserves high entropy — this tactic does NOT flatten payload entropy, so ML entropy scoring of the embedded blob may still trigger detection.",
+      "target_bottleneck": "static_signature",
+      "solves_telemetry_alerts": [
+        "File signature detection",
+        "Embedded shellcode",
+        "Static analysis of .text section",
+        "String extraction",
+        "YARA string rules",
+        "Static string analysis",
+        "Defender Event 1116 static IAT heuristic",
+        "Sensitive injection API imports in IAT"
+      ],
+      "introduces_telemetry_risks": [
+        "Resource section analysis",
+        "String decryption patterns",
+        "Encryption overhead",
+        "High-entropy encrypted blob in .rsrc may still trip ML entropy scoring"
+      ],
+      "parameters": {
+        "shellcode_source": {
+          "type": "str",
+          "options": [
+            "resource"
+          ],
+          "default": "resource"
+        },
+        "resource_type": {
+          "type": "str",
+          "options": [
+            "RCDATA"
+          ],
+          "default": "RCDATA"
+        },
+        "resource_id": {
+          "type": "int",
+          "options": [
+            101,
+            102,
+            103
+          ],
+          "default": 101
+        },
+        "obfuscation_method": {
+          "type": "str",
+          "options": [
+            "xor_string"
+          ],
+          "default": "xor_string"
+        },
+        "encryption_key": {
+          "type": "str",
+          "options": [
+            "dynamic",
+            "static"
+          ],
+          "default": "dynamic"
+        }
+      },
+      "template_snippet_path": "snippets/slot1_resource_xor_combined.cpp.j2",
+      "arm_class": "advanced"
+    },
+    {
+      "tactic_id": "SLOT_2_01",
+      "slot": "slot_2",
+      "tier": 1,
+      "name": "Combined ETW+AMSI+Anti-Sandbox Detection",
+      "description": "Combined telemetry blinding from Mr-Un1k0d3r/AMSI-ETW-Patch (ETW NtTraceEvent patch + AMSI offset patch) + Anti-Sandbox detection from mabj/anti (mouse, hostname, RAM, process list) + Sleep Loop (AS013) - mandatory in all cases",
+      "target_bottleneck": "etw_detection",
+      "solves_telemetry_alerts": [
+        "ETW-Threat-Intelligence",
+        "EventWrite callback"
+      ],
+      "introduces_telemetry_risks": [
+        "Memory modification alerts"
+      ],
+      "parameters": {
+        "etw_method": {
+          "type": "str",
+          "options": [
+            "nttraceevent",
+            "etweventwrite"
+          ],
+          "default": "nttraceevent"
+        },
+        "amsi_method": {
+          "type": "str",
+          "options": [
+            "offset_patch",
+            "hwbp"
+          ],
+          "default": "offset_patch"
+        },
+        "sandbox_check": {
+          "type": "str",
+          "options": [
+            "enabled"
+          ],
+          "default": "enabled"
+        },
+        "sleep_duration": {
+          "type": "int",
+          "options": [
+            5,
+            10,
+            15
+          ],
+          "default": 5
+        }
+      },
+      "template_snippet_path": "snippets/slot2_etw_head_patch.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_2_02",
+      "slot": "slot_2",
+      "tier": 2,
+      "name": "ETW Tail Patch + AMSI Memory Patch + Anti-Sandbox",
+      "description": "Patch EtwEventWrite tail (SharpETW-Patch) + AmsiScanBuffer offset (Mr-Un1k0d3r) + Anti-Sandbox detection from mabj/anti (mouse, hostname, RAM) + Sleep Loop (AS013) - T2 variant",
+      "target_bottleneck": "etw_detection",
+      "solves_telemetry_alerts": [
+        "ETW-Threat-Intelligence",
+        "AMSI scan buffer"
+      ],
+      "introduces_telemetry_risks": [
+        "Memory modification alerts"
+      ],
+      "parameters": {
+        "etw_patch_method": {
+          "type": "str",
+          "options": [
+            "tail_patch"
+          ],
+          "default": "tail_patch"
+        },
+        "amsi_patch_method": {
+          "type": "str",
+          "options": [
+            "offset_patch"
+          ],
+          "default": "offset_patch"
+        },
+        "sandbox_check": {
+          "type": "str",
+          "options": [
+            "enabled"
+          ],
+          "default": "enabled"
+        },
+        "sleep_duration": {
+          "type": "int",
+          "options": [
+            5,
+            10,
+            15
+          ],
+          "default": 5
+        }
+      },
+      "template_snippet_path": "snippets/slot2_etw_tail_amsi_memory.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_2_03",
+      "slot": "slot_2",
+      "tier": 3,
+      "name": "Advanced Combined ETW + AMSI + Anti-Sandbox",
+      "description": "Combined ETW (NtTraceEvent + EtwEventWrite) + AMSI (multiple patches) + Anti-Sandbox detection from mabj/anti (mouse, hostname, RAM) + Sleep Loop (AS013) - T3 advanced variant",
+      "target_bottleneck": "etw_detection",
+      "solves_telemetry_alerts": [
+        "ETW-Threat-Intelligence",
+        "AMSI scan buffer",
+        "Hook detection"
+      ],
+      "introduces_telemetry_risks": [
+        "Multiple memory modifications"
+      ],
+      "parameters": {
+        "etw_method": {
+          "type": "str",
+          "options": [
+            "nttraceevent",
+            "etweventwrite",
+            "both"
+          ],
+          "default": "both"
+        },
+        "amsi_method": {
+          "type": "str",
+          "options": [
+            "offset_patch",
+            "hwbp",
+            "memory_patch"
+          ],
+          "default": "offset_patch"
+        },
+        "detection_bypass": {
+          "type": "str",
+          "options": [
+            "enabled"
+          ],
+          "default": "enabled"
+        },
+        "sandbox_check": {
+          "type": "str",
+          "options": [
+            "enabled"
+          ],
+          "default": "enabled"
+        },
+        "sleep_duration": {
+          "type": "int",
+          "options": [
+            5,
+            10,
+            15
+          ],
+          "default": 5
+        }
+      },
+      "template_snippet_path": "snippets/slot2_advanced_combined.cpp.j2",
+      "arm_class": "advanced"
+    },
+    {
+      "tactic_id": "SLOT_3_01",
+      "slot": "slot_3",
+      "tier": 1,
+      "name": "Indirect Syscall Bypass Only",
+      "description": "Indirect syscall execution with Hell's Gate SSN resolution - bypasses EDR hooks without injection logic (injection in Slot 4)",
+      "target_bottleneck": "syscall_detection",
+      "solves_telemetry_alerts": [
+        "Hooked API calls"
+      ],
+      "introduces_telemetry_risks": [
+        "Suspicious syscall patterns"
+      ],
+      "parameters": {
+        "syscall_method": {
+          "type": "str",
+          "options": [
+            "indirect"
+          ],
+          "default": "indirect"
+        },
+        "ssn_resolution": {
+          "type": "str",
+          "options": [
+            "hells_gate"
+          ],
+          "default": "hells_gate"
+        }
+      },
+      "template_snippet_path": "snippets/slot3_syscall_bypass_only.cpp.j2",
+      "arm_class": "advanced"
+    },
+    {
+      "tactic_id": "SLOT_3_02",
+      "slot": "slot_3",
+      "tier": 2,
+      "name": "Direct Syscall Bypass Only",
+      "description": "Builds direct syscall stubs (mov r10,rcx; mov eax,SSN; syscall; ret) in-template with Hell's Gate + Halo's Gate SSN resolution. Binds all ctx primitives (alloc/write/protect/thread/open/read/free/unmap/query) so Slot 4 memory and thread operations bypass EDR userland hooks end-to-end.",
+      "target_bottleneck": "syscall_detection",
+      "solves_telemetry_alerts": [
+        "Hooked API calls"
+      ],
+      "introduces_telemetry_risks": [
+        "Direct syscall patterns"
+      ],
+      "parameters": {
+        "syscall_method": {
+          "type": "str",
+          "options": [
+            "direct"
+          ],
+          "default": "direct"
+        },
+        "ssn_resolution": {
+          "type": "str",
+          "options": [
+            "syswhispers2"
+          ],
+          "default": "syswhispers2"
+        }
+      },
+      "template_snippet_path": "snippets/slot3_direct_syscall_only.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_3_03",
+      "slot": "slot_3",
+      "tier": 2,
+      "name": "Unhooking Only (NTDLL + IAT)",
+      "description": "Combined unhooking from S12cybersecurity/NtUnhook (NTDLL unhooking) + Mr-Un1k0d3r/EDRs (IAT unhooking) - removes EDR hooks without injection logic (injection in Slot 4)",
+      "target_bottleneck": "syscall_detection",
+      "solves_telemetry_alerts": [
+        "EDR hooks",
+        "NTDLL hooks",
+        "IAT hooks"
+      ],
+      "introduces_telemetry_risks": [
+        "Process creation alerts",
+        "Memory modification alerts"
+      ],
+      "parameters": {
+        "unhook_method": {
+          "type": "str",
+          "options": [
+            "combined_ntdll_iat"
+          ],
+          "default": "combined_ntdll_iat"
+        }
+      },
+      "template_snippet_path": "snippets/slot3_unhooking_only.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_3_04",
+      "slot": "slot_3",
+      "tier": 3,
+      "name": "Call Stack Spoofing (SilentMoonwalk DESYNC)",
+      "description": "Real call stack spoofing: parses kernelbase .pdata for valid UNWIND_INFO frames, locates jmp [rbx] / add rsp,X;ret gadgets, and routes every ctx primitive through a DESYNC ROP chain (desync_spoofer.obj, ml64). Stack walkers see only legitimate kernelbase frames; the EXE image disappears from the call stack during all Slot 4 sensitive operations.",
+      "target_bottleneck": "syscall_detection",
+      "solves_telemetry_alerts": [
+        "Call stack analysis"
+      ],
+      "introduces_telemetry_risks": [
+        "Hardware breakpoint detection"
+      ],
+      "parameters": {
+        "call_stack_spoof": {
+          "type": "str",
+          "options": [
+            "desync_spoof"
+          ],
+          "default": "desync_spoof"
+        }
+      },
+      "template_snippet_path": "snippets/slot3_call_stack_spoofing_only.cpp.j2",
+      "arm_class": "advanced"
+    },
+    {
+      "tactic_id": "SLOT_4_01",
+      "slot": "slot_4",
+      "tier": 1,
+      "name": "Remote Thread Injection (Running)",
+      "description": "Remote Thread Injection with RW->RX memory protection (bypass W^X) from Offensive-Panda - find running process PID, allocate RW, write shellcode, change to RX, execute",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [],
+      "introduces_telemetry_risks": [
+        "Event ID 8 (CreateRemoteThread)",
+        "Process creation alerts"
+      ],
+      "parameters": {
+        "injection_method": {
+          "type": "str",
+          "options": [
+            "remote_thread"
+          ],
+          "default": "remote_thread"
+        },
+        "target_process": {
+          "type": "str",
+          "options": [
+            "RuntimeBroker.exe",
+            "explorer.exe"
+          ],
+          "default": "RuntimeBroker.exe"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_remote_thread_running.cpp.j2",
+      "arm_class": "naive"
+    },
+    {
+      "tactic_id": "SLOT_4_02",
+      "slot": "slot_4",
+      "tier": 2,
+      "name": "Suspended Process Entry-Point Hijack (Hollowing-style)",
+      "description": "Creates a suspended process, keeps its image intact (loader initializes normally), then overwrites AddressOfEntryPoint with a jmp to private shellcode memory and resumes. Hollowing-style execution without unmapping the original PE.",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [
+        "Event ID 8 (CreateRemoteThread)"
+      ],
+      "introduces_telemetry_risks": [
+        "Process creation alerts",
+        "Process memory modification"
+      ],
+      "parameters": {
+        "injection_method": {
+          "type": "str",
+          "options": [
+            "process_hollowing"
+          ],
+          "default": "process_hollowing"
+        },
+        "target_process": {
+          "type": "str",
+          "options": [
+            "RuntimeBroker.exe",
+            "explorer.exe"
+          ],
+          "default": "RuntimeBroker.exe"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_process_hollowing.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_4_03",
+      "slot": "slot_4",
+      "tier": 2,
+      "name": "Module Stomping",
+      "description": "Module stomping injection into svchost.exe",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [
+        "Event ID 8 (CreateRemoteThread)"
+      ],
+      "introduces_telemetry_risks": [
+        "Process memory modification",
+        "DLL hijacking alerts"
+      ],
+      "parameters": {
+        "injection_method": {
+          "type": "str",
+          "options": [
+            "module_stomping"
+          ],
+          "default": "module_stomping"
+        },
+        "target_process": {
+          "type": "str",
+          "options": [
+            "svchost.exe"
+          ],
+          "default": "svchost.exe"
+        },
+        "benign_dll": {
+          "type": "str",
+          "options": [
+            "kernel32.dll",
+            "mscoree.dll",
+            "user32.dll"
+          ],
+          "default": "kernel32.dll"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_module_stomping.cpp.j2",
+      "arm_class": "advanced"
+    },
+    {
+      "tactic_id": "SLOT_4_04",
+      "slot": "slot_4",
+      "tier": 2,
+      "name": "APC Injection",
+      "description": "APC injection into custom process",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [
+        "Event ID 8 (CreateRemoteThread)"
+      ],
+      "introduces_telemetry_risks": [
+        "Thread context alerts"
+      ],
+      "parameters": {
+        "injection_method": {
+          "type": "str",
+          "options": [
+            "apc_injection"
+          ],
+          "default": "apc_injection"
+        },
+        "target_process": {
+          "type": "str",
+          "options": [
+            "custom_process"
+          ],
+          "default": "custom_process"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_apc_injection.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_4_05",
+      "slot": "slot_4",
+      "tier": 2,
+      "name": "Reflective DLL Injection",
+      "description": "Wraps raw shellcode in a minimal zero-import PE DLL (built per-iteration on the build VM), then manual-maps it into the target: sections, base relocations, TLS callbacks, DllMain invocation. Falls back to PIC remote-thread path only if the DLL build fails or payload is not a PE.",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [
+        "File-based detection",
+        "LoadLibrary hooks"
+      ],
+      "introduces_telemetry_risks": [
+        "Memory allocation patterns"
+      ],
+      "parameters": {
+        "injection_method": {
+          "type": "str",
+          "options": [
+            "reflective_dll"
+          ],
+          "default": "reflective_dll"
+        },
+        "payload_format": {
+          "type": "str",
+          "options": [
+            "reflective_dll",
+            "raw"
+          ],
+          "default": "reflective_dll"
+        },
+        "target_process": {
+          "type": "str",
+          "options": [
+            "RuntimeBroker.exe",
+            "explorer.exe",
+            "svchost.exe"
+          ],
+          "default": "RuntimeBroker.exe"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_reflective_dll.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_4_06",
+      "slot": "slot_4",
+      "tier": 2,
+      "name": "CFG-Safe Trampoline Stomp (ucrtbase)",
+      "description": "Enumerate loaded modules in the target process, locate ucrtbase.dll!_o__Getdays (an obscure CRT export that is a valid CFG call target), overwrite its entry with a mov rax/jmp rax trampoline to private shellcode memory, then start a remote thread at that function entry. Payload lives in private memory so SEH/exceptions work normally.",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [
+        "Event ID 8 (CreateRemoteThread)",
+        "DLL unloading crash"
+      ],
+      "introduces_telemetry_risks": [
+        "Process memory modification",
+        "Module enumeration alerts"
+      ],
+      "parameters": {
+        "target_exe": {
+          "type": "str",
+          "options": [
+            "RuntimeBroker.exe",
+            "explorer.exe"
+          ],
+          "default": "RuntimeBroker.exe"
+        },
+        "target_dll": {
+          "type": "str",
+          "options": [
+            "ucrtbase.dll"
+          ],
+          "default": "ucrtbase.dll"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_dll_sideloading.cpp.j2",
+      "arm_class": "evasion"
+    },
+    {
+      "tactic_id": "SLOT_1_00_raw",
+      "slot": "slot_1",
+      "arm_class": "naive",
+      "name": "Raw Unencrypted Shellcode (Dirty IAT Baseline)",
+      "description": "Embed raw meterpreter shellcode directly in .data section with no obfuscation and direct static Win32 API imports (VirtualAllocEx, WriteProcessMemory, CreateRemoteThread linked in IAT). Serves as intentional dirty baseline guaranteed to trigger Defender Event 1116 static heuristic signature scan immediately on file drop.",
+      "target_bottleneck": "static_signature",
+      "solves_telemetry_alerts": [],
+      "introduces_telemetry_risks": [
+        "Defender Event 1116 (signature)",
+        "High entropy .data section",
+        "Static IAT imports (VirtualAllocEx, WriteProcessMemory, CreateRemoteThread)"
+      ],
+      "parameters": {
+        "shellcode_source": {
+          "type": "str",
+          "options": [
+            "raw_embed"
+          ],
+          "default": "raw_embed"
+        }
+      },
+      "template_snippet_path": "snippets/slot1_none.cpp.j2"
+    },
+    {
+      "tactic_id": "SLOT_2_00_vanilla",
+      "slot": "slot_2",
+      "arm_class": "naive",
+      "name": "No AMSI/ETW Bypass",
+      "description": "Skip all AMSI/ETW patching. Meterpreter shellcode executes unprotected in memory, triggering Defender AMSI scan via Event 1117 as shellcode buffer appears in RAM.",
+      "target_bottleneck": "amsi_detection",
+      "solves_telemetry_alerts": [],
+      "introduces_telemetry_risks": [
+        "Defender Event 1117 (AMSI buffer)",
+        "AMSI scan triggered by unencrypted in-memory shellcode"
+      ],
+      "parameters": {},
+      "template_snippet_path": "snippets/slot2_none.cpp.j2"
+    },
+    {
+      "tactic_id": "SLOT_3_00_winapi",
+      "slot": "slot_3",
+      "arm_class": "naive",
+      "name": "Standard Win32 API (No Syscall Bypass)",
+      "description": "Use standard VirtualAlloc RWX + CreateThread via hooked Win32 exports. Defender hooks NtCreateThreadEx/NtAllocateVirtualMemory via NTDLL, triggering behavioral detection (Sysmon Event 10 / Defender Event 1116).",
+      "target_bottleneck": "syscall_detection",
+      "solves_telemetry_alerts": [],
+      "introduces_telemetry_risks": [
+        "Sysmon Event 10 (ProcessAccess)",
+        "Defender behavioral hook on NtCreateThreadEx",
+        "RWX memory page visible to MiniFilter"
+      ],
+      "parameters": {
+        "alloc_protect": {
+          "type": "str",
+          "options": [
+            "RWX"
+          ],
+          "default": "RWX"
+        }
+      },
+      "template_snippet_path": "snippets/slot3_none.cpp.j2"
+    },
+    {
+      "tactic_id": "SLOT_4_00_remotethread",
+      "slot": "slot_4",
+      "arm_class": "naive",
+      "name": "Classic CreateRemoteThread",
+      "description": "Standard CreateRemoteThread injection into RuntimeBroker.exe. Generates Sysmon Event 8 (CreateRemoteThread) which Wazuh flags as suspicious cross-process injection activity, scoring penalty 25-30pts.",
+      "target_bottleneck": "injection_detection",
+      "solves_telemetry_alerts": [],
+      "introduces_telemetry_risks": [
+        "Sysmon Event 8 (CreateRemoteThread)",
+        "Wazuh rule 60004: Suspicious thread injection"
+      ],
+      "parameters": {
+        "target_process": {
+          "type": "str",
+          "options": [
+            "RuntimeBroker.exe",
+            "explorer.exe"
+          ],
+          "default": "RuntimeBroker.exe"
+        },
+        "memory_protect": {
+          "type": "str",
+          "options": [
+            "RX"
+          ],
+          "default": "RX"
+        }
+      },
+      "template_snippet_path": "snippets/slot4_remote_thread_running.cpp.j2"
+    }
+  ]
+}

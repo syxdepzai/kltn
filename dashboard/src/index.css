@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root {
+  /* 90% Diện tích: Hệ màu trung tính (Zinc/Neutral) */
+  --bg-app: #FAFAFA;           /* Nền khung tổng tạo chiều sâu 2 lớp */
+  --bg-sidebar: #F8F9FA;       /* Xám cực nhạt, phân tách nhẹ với vùng nội dung */
+  --bg-canvas: #FFFFFF;        /* Bề mặt thẻ / bảng dữ liệu trắng sạch */
+  --bg-subtle: #F4F4F5;        /* Nền hover, ô header bảng, code block */
+  --border-hairline: #E4E4E7;  /* Đường kẻ 1px chia vùng */
+  --border-strong: #D4D4D8;    /* Viền input, nút bấm */
+
+  /* Phân cấp chữ (Typography Hierarchy) */
+  --text-primary: #09090B;     /* Tiêu đề, số liệu chính */
+  --text-secondary: #52525B;   /* Nhãn phụ, mô tả */
+  --text-muted: #A1A1AA;       /* Metadata, timestamp, nhãn cột bảng */
+
+  /* 10% Diện tích: Màu tín hiệu (chỉ dùng cho trạng thái thực) */
+  --accent-brand: #18181B;     /* Nút chính màu đen than (kiểu Linear/Vercel) */
+  --accent-active: #2563EB;    /* Đang chạy / Tab active / Đường biểu đồ chính */
+  --status-success: #059669;   /* Đạt ngưỡng / Kết nối ổn định */
+  --status-warning: #D97706;   /* Cảnh báo / Điểm phạt nhẹ */
+  --status-danger: #DC2626;    /* Lỗi / Bị chặn / Trừ điểm nặng */
+}
+
+.surface-panel {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+}
+
+.dot-grid-subtle {
+  background-image: radial-gradient(#D4D4D8 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ensure tabular numbers everywhere across numeric displays */
+.tabular-nums, .font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slim professional scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D4D4D8;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A1A1AA;
+}
+
+/* Dynamic Pipeline Bar Animations */
+@keyframes pipeline-beam {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-pipeline-beam {
+  animation: pipeline-beam 1.4s ease-in-out infinite;
+}
+
+@keyframes step-complete-flash {
+  0% {
+    background-color: rgba(16, 185, 129, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-step-flash {
+  animation: step-complete-flash 0.8s ease-out forwards;
+}
+
+@keyframes svg-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-svg-flow {
+  animation: svg-flow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pipeline-beam,
+  .animate-step-flash,
+  .animate-svg-flow {
+    animation: none !important;
+  }
+}
+
+/* Pipeline Flow Connector Pulsing Wave */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.animate-flow-dash {
+  animation: flow-dash 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-dash {
+    animation: none;
+  }
+}
+
