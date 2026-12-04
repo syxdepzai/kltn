@@ -4,8 +4,8 @@
       "tactic_id": "SLOT_1_01",
       "slot": "slot_1",
       "tier": 1,
-      "name": "Resource Obfuscation + Dynamic API Resolver",
-      "description": "Naive static baseline: stores raw shellcode in PE resource section (RCDATA) with Dynamic API Resolver. While it strips sensitive Win32 injection APIs from the IAT, the shellcode in .rsrc remains unpadded and retains high Shannon entropy (H > 6.8), leaving it highly vulnerable to Defender ML static heuristic signature scans (Event 1116).",
+      "name": "Resource Obfuscation Only (No Dynamic Resolver)",
+      "description": "Naive static baseline: stores raw shellcode in PE resource section (RCDATA) and calls FindResourceA/LoadResource/LockResource/SizeofResource directly on the IAT — no Dynamic API Resolver, no XOR string hiding. The shellcode in .rsrc remains unpadded and retains high Shannon entropy (H > 6.8), leaving it highly vulnerable to Defender ML static heuristic signature scans (Event 1116).",
       "target_bottleneck": "static_signature",
       "solves_telemetry_alerts": [
         "File signature detection in .text",
@@ -689,12 +689,12 @@
       "slot": "slot_1",
       "arm_class": "naive",
       "name": "Raw Unencrypted Shellcode (Dirty IAT Baseline)",
-      "description": "Embed raw meterpreter shellcode directly in .data section with no obfuscation and direct static Win32 API imports (VirtualAllocEx, WriteProcessMemory, CreateRemoteThread linked in IAT). Serves as intentional dirty baseline guaranteed to trigger Defender Event 1116 static heuristic signature scan immediately on file drop.",
+      "description": "Embed raw meterpreter shellcode unencrypted in a custom executable PE section (.sc, IMAGE_SCN_MEM_EXECUTE) with no obfuscation and direct static Win32 API imports (VirtualAllocEx, WriteProcessMemory, CreateRemoteThread linked in IAT). Serves as intentional dirty baseline guaranteed to trigger Defender Event 1116 static heuristic signature scan immediately on file drop — executable section + high entropy + dirty IAT is the canonical static-detection profile.",
       "target_bottleneck": "static_signature",
       "solves_telemetry_alerts": [],
       "introduces_telemetry_risks": [
         "Defender Event 1116 (signature)",
-        "High entropy .data section",
+        "High entropy executable .sc section",
         "Static IAT imports (VirtualAllocEx, WriteProcessMemory, CreateRemoteThread)"
       ],
       "parameters": {

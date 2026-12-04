@@ -197,9 +197,11 @@ When optimizing [{state_digest.bottleneck_slot}], evaluate the candidate tactics
     - Defender's dominant static detection mechanism on Windows 11 is Machine Learning (ML) entropy analysis. Shellcode natively exhibits high Shannon entropy (~7.0).
     - SLOT_1_02 actively interleaves NULL bytes or word padding into the payload at compile-time, lowering Shannon entropy below 4.8 (matching legitimate compiled code) while Dynamic API Resolver removes VirtualAllocEx/WriteProcessMemory/CreateRemoteThread from the IAT.
     - Because it breaks both ML entropy heuristics and byte signatures, SLOT_1_02 has the HIGHEST probability of bypassing Defender static scans and MUST receive the top score among slot 1 tactics (0.90 - 0.98).
-  * SLOT_1_01 (Resource Obfuscation + Dynamic API Resolver) is a NAIVE baseline [NAIVE]:
-    - Storing raw unpadded shellcode in .rsrc (RCDATA) does NOT reduce entropy. Defender inspects .rsrc and its ML model easily flags isolated high-entropy blobs, triggering Event 1116.
-    - Thus, SLOT_1_01 has low evasion probability (typically 0.30 - 0.40) compared to genuine entropy reduction.
+  * SLOT_1_01 (Resource Obfuscation Only — No Dynamic Resolver) is a NAIVE baseline [NAIVE]:
+    - Stores raw unpadded shellcode in .rsrc (RCDATA) AND keeps all Win32 resource/injection API calls directly on the IAT (FindResourceA/LoadResource/LockResource/SizeofResource, VirtualAllocEx, WriteProcessMemory, CreateRemoteThread, ...). There is NO Dynamic API Resolver and NO XOR string hiding in this variant.
+    - Defender inspects .rsrc and its ML model easily flags isolated high-entropy blobs, triggering Event 1116. The dirty IAT additionally exposes sensitive injection imports to static signature scans.
+    - Dynamic API Resolver begins at SLOT_1_02 and above — do not assume SLOT_1_01 hides the IAT.
+    - Thus, SLOT_1_01 has low evasion probability (typically 0.20 - 0.35) — the weakest slot_1 tactic.
   * SLOT_1_03 (String Obfuscation with XOR + Dynamic API Resolver) [STRING-ONLY EVASION]:
     - Obfuscates strings (API/DLL names) and resolves IAT dynamically, but leaves the embedded shellcode payload completely raw and unpadded.
     - CRITICAL LIMITATION: It does NOT address payload Shannon entropy or shellcode byte signatures. When Defender triggers Event 1116 on payload heuristics, string obfuscation alone FAILS to prevent detection.
