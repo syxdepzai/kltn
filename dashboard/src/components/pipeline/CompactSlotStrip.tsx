@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { useReportModeStore } from '../../store/reportModeStore';
 import type { SlotConfiguration } from '../../types/workflow';
 
 interface CompactSlotStripProps {
@@ -21,8 +22,18 @@ export function CompactSlotStrip({
   mutatedSlot,
   bottleneckSlot,
 }: CompactSlotStripProps) {
+  const { isA4Mode, a4Width, a4DashboardLayout } = useReportModeStore();
+  const useTwoByTwo = isA4Mode && (a4Width !== 'wide' || a4DashboardLayout === 'stacked');
+
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-zinc-200 border-b border-zinc-200 bg-white shrink-0">
+    <div
+      className={clsx(
+        'grid border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shrink-0',
+        useTwoByTwo
+          ? 'grid-cols-2 [&>*:nth-child(odd)]:border-r [&>*:nth-child(n+3)]:border-t [&>*]:border-zinc-200 dark:[&>*]:border-zinc-800'
+          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800'
+      )}
+    >
       {DEFAULT_SLOTS.map((slotMeta) => {
         const item = slotConfig?.[slotMeta.key];
         const prevItem = previousSlotConfig?.[slotMeta.key];
@@ -45,53 +56,57 @@ export function CompactSlotStrip({
           <div
             key={slotMeta.key}
             className={clsx(
-              'px-3.5 py-2 transition-colors relative',
+              'transition-colors relative',
+              isA4Mode ? 'px-3 py-1.5' : 'px-3.5 py-2',
               isMutated
-                ? 'bg-blue-50/45 hover:bg-blue-50/75'
+                ? 'bg-blue-50/55 dark:bg-blue-950/35 hover:bg-blue-50/80 dark:hover:bg-blue-950/50'
                 : isBottleneck
-                ? 'bg-red-50/35 hover:bg-red-50/60'
-                : 'bg-white hover:bg-zinc-50/80'
+                ? 'bg-red-50/45 dark:bg-red-950/30 hover:bg-red-50/70 dark:hover:bg-red-950/45'
+                : 'bg-white dark:bg-[#111114] hover:bg-zinc-50/80 dark:hover:bg-zinc-900/70'
             )}
           >
-            {/* Top accent hairline for mutated / bottleneck slots */}
             {isMutated && (
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-blue-600" />
+              <span className="absolute inset-x-0 top-0 h-[2px] bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
             )}
             {!isMutated && isBottleneck && (
-              <span className="absolute inset-x-0 top-0 h-[2px] bg-red-500" />
+              <span className="absolute inset-x-0 top-0 h-[2px] bg-red-600 dark:bg-red-400" aria-hidden="true" />
             )}
 
-            {/* Row 1: Slot label + Status/Diff badge */}
-            <div className="flex items-center justify-between gap-1.5 text-[11px] text-zinc-500 mb-0.5 font-sans">
-              <span className="truncate">
-                <span className="font-mono text-zinc-400 mr-1">{slotMeta.id}</span>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 mb-0.5 font-sans">
+              <span className={isA4Mode ? '' : 'truncate'}>
+                <span className="font-mono font-medium text-zinc-700 dark:text-zinc-300 mr-1">{slotMeta.id}</span>
                 <span>• {slotMeta.label}</span>
               </span>
 
               <div className="flex items-center gap-1 shrink-0">
                 {isBottleneck && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-red-50 text-red-700 border border-red-200/80">
+                  <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800">
                     Điểm nghẽn
                   </span>
                 )}
 
                 {isMutated ? (
                   <span
-                    className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-blue-50 text-blue-700 border border-blue-200/90"
+                    className="px-1.5 py-0.5 rounded text-xs font-mono font-medium bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/90 dark:border-blue-800"
                     title={hasDiff ? `Điều chỉnh từ ${prevTacticId} sang ${tacticId}` : `Điều chỉnh sang ${tacticId}`}
                   >
                     {hasDiff ? `${prevTacticId} → ${tacticId}` : `Điều chỉnh · ${tacticId}`}
                   </span>
                 ) : (
-                  <span className="text-[10.5px] text-zinc-400 font-mono">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400 font-mono">
                     {tacticId}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Row 2: Active tactic name */}
-            <div className="text-[12.5px] font-semibold text-zinc-900 truncate font-sans" title={`${tacticId}: ${tacticName}`}>
+            <div
+              className={clsx(
+                'text-[0.875rem] font-semibold text-zinc-950 dark:text-zinc-50 font-sans',
+                isA4Mode ? 'whitespace-normal leading-snug' : 'truncate'
+              )}
+              title={`${tacticId}: ${tacticName}`}
+            >
               {tacticName}
             </div>
           </div>

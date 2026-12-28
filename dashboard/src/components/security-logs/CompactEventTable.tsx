@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
-import { Search, AlertTriangle, Code2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Search, AlertTriangle, Code2, ChevronDown, ChevronRight, Shield } from 'lucide-react';
 import clsx from 'clsx';
+import { useReportModeStore } from '../../store/reportModeStore';
 import type { ParsedEvent, ScoreCard } from '../../types/telemetry';
 
 interface CompactEventTableProps {
@@ -62,8 +63,6 @@ function getScoreImpact(
     (src.includes('wazuh') && (rule.includes('defender') || rule.includes('antimalware')));
 
   if (isDefenderThreat) {
-    // Windows Defender log sự kiện chung 1116/1117 cho cả phát hiện tĩnh trên đĩa lẫn phát hiện động/hành vi trong RAM.
-    // Phân loại chính xác dựa trên siêu dữ liệu sự kiện hoặc ngữ cảnh phiên chạy thực tế:
     const isExplicitBehavioral =
       detScope === 'behavioral' ||
       evType === 'defender_behavioral' ||
@@ -83,9 +82,9 @@ function getScoreImpact(
 
     if (isExplicitBehavioral || isContextBehavioral) {
       if (rule.includes('amsi') || rule.includes('tampering')) {
-        return { num: '-30', unit: 'đ', color: 'text-red-600', category: 'Defender Hành vi / AMSI (-30đ)' };
+        return { num: '-30', unit: 'đ', color: 'text-red-700 dark:text-red-400', category: 'Defender Hành vi / AMSI (-30đ)' };
       }
-      return { num: '-100', unit: 'đ (Hành vi)', color: 'text-red-600', category: 'Defender Hành vi 1116/1117 (-100đ)' };
+      return { num: '-100', unit: 'đ (Hành vi)', color: 'text-red-700 dark:text-red-400', category: 'Defender Hành vi 1116/1117 (-100đ)' };
     }
 
     const isExplicitStatic =
@@ -95,26 +94,25 @@ function getScoreImpact(
       (scorecard !== undefined && scorecard !== null && scorecard.static_evasion_score === 0);
 
     if (isExplicitStatic) {
-      return { num: '-100', unit: 'đ (Tĩnh)', color: 'text-red-600', category: 'Defender Tĩnh 1116/1117 (-100đ)' };
+      return { num: '-100', unit: 'đ (Tĩnh)', color: 'text-red-700 dark:text-red-400', category: 'Defender Tĩnh 1116/1117 (-100đ)' };
     }
 
-    // Trạng thái ban đầu khi chưa hoàn thành chu trình đánh giá
-    return { num: '-100', unit: 'đ (Defender)', color: 'text-red-600', category: 'Defender 1116/1117 (-100đ)' };
+    return { num: '-100', unit: 'đ (Defender)', color: 'text-red-700 dark:text-red-400', category: 'Defender 1116/1117 (-100đ)' };
   }
 
   if (rule.includes('amsi') || rule.includes('tampering')) {
-    return { num: '-30', unit: 'đ', color: 'text-red-600', category: 'Defender Hành vi / AMSI (-30đ)' };
+    return { num: '-30', unit: 'đ', color: 'text-red-700 dark:text-red-400', category: 'Defender Hành vi / AMSI (-30đ)' };
   }
   if (id === '8' || id.includes('SYSMON-8') || id.includes('EVENT-8') || rule.includes('createremotethread')) {
-    return { num: '-27', unit: 'đ', color: 'text-red-600', category: 'Sysmon Event 8 (-27đ)' };
+    return { num: '-27', unit: 'đ', color: 'text-red-700 dark:text-red-400', category: 'Sysmon Event 8 (-27đ)' };
   }
   if (id === '10' || id.includes('SYSMON-10') || id.includes('EVENT-10') || rule.includes('processaccess') || rule.includes('lsass')) {
-    return { num: '-27', unit: 'đ', color: 'text-red-600', category: 'Sysmon Event 10 (-27đ)' };
+    return { num: '-27', unit: 'đ', color: 'text-red-700 dark:text-red-400', category: 'Sysmon Event 10 (-27đ)' };
   }
   if (src.includes('c2') || e.event_type === 'CallbackEstablished') {
-    return { num: '+C2 OK', unit: '', color: 'text-emerald-600' };
+    return { num: '+C2 OK', unit: '', color: 'text-emerald-700 dark:text-emerald-400' };
   }
-  return { num: '0', unit: 'đ', color: 'text-zinc-400' };
+  return { num: '0', unit: 'đ', color: 'text-zinc-600 dark:text-zinc-400' };
 }
 
 function parseDetailsToEntries(details: unknown): Array<[string, string]> | null {
@@ -149,6 +147,7 @@ export function CompactEventTable({
   classificationStatus,
   hasC2Established,
 }: CompactEventTableProps) {
+  const { isA4Mode, a4DashboardLayout, a4EventLimit } = useReportModeStore();
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [onlyImpactful, setOnlyImpactful] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -206,6 +205,31 @@ export function CompactEventTable({
     };
   }, [events, scorecard, classificationStatus, hasC2Established]);
 
+  const { displayedEvents, truncatedEventCount } = useMemo(() => {
+    if (!isA4Mode || a4EventLimit === 'all' || filtered.length <= a4EventLimit) {
+      return { displayedEvents: filtered, truncatedEventCount: 0 };
+    }
+    const importantIndices = new Set<number>();
+    filtered.forEach((ev, idx) => {
+      const imp = getScoreImpact(ev, scorecard, classificationStatus, hasC2Established);
+      if (imp.num.startsWith('-') || imp.num.includes('C2') || imp.num.startsWith('+')) {
+        importantIndices.add(idx);
+      }
+    });
+    const picked = new Set<number>();
+    for (const idx of importantIndices) {
+      if (picked.size < a4EventLimit) picked.add(idx);
+    }
+    for (let i = 0; i < filtered.length && picked.size < a4EventLimit; i++) {
+      picked.add(i);
+    }
+    const subset = filtered.filter((_, idx) => picked.has(idx));
+    return {
+      displayedEvents: subset,
+      truncatedEventCount: filtered.length - subset.length,
+    };
+  }, [isA4Mode, a4EventLimit, filtered, scorecard, classificationStatus, hasC2Established]);
+
   const formatTime = (ts?: string | number) => {
     if (!ts) return '—';
     if (typeof ts === 'string' && /^\d{2}:\d{2}(:\d{2})?$/.test(ts.trim())) {
@@ -227,35 +251,46 @@ export function CompactEventTable({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white font-sans">
-      {/* Thanh lọc & tìm kiếm siêu gọn (h-9, border-b) */}
-      <div className="h-9 px-3 border-b border-zinc-200 bg-zinc-50/80 flex items-center justify-between shrink-0 text-xs select-none">
-        <div className="flex items-center gap-1.5 overflow-x-auto">
-          <span className="text-[11px] font-sans font-medium text-zinc-500 uppercase tracking-wider mr-1 shrink-0">Nguồn:</span>
-          <button
-            type="button"
-            onClick={() => setSourceFilter('all')}
-            className={clsx(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer shrink-0 font-sans',
-              sourceFilter === 'all'
-                ? 'bg-zinc-200 text-zinc-950 font-semibold'
-                : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
-            )}
-          >
-            Tất cả ({events.length})
-          </button>
+    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#111114] font-sans">
+      {/* Thanh lọc & tìm kiếm */}
+      <div
+        className={clsx(
+          'border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs select-none',
+          isA4Mode ? 'px-3 py-1' : 'min-h-9 py-1.5 px-3'
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-sans font-semibold text-zinc-800 dark:text-zinc-200 mr-1 shrink-0">
+            {isA4Mode ? `Nhật ký sự kiện (${events.length})` : 'Nguồn:'}
+          </span>
+          {!isA4Mode && (
+            <button
+              type="button"
+              onClick={() => setSourceFilter('all')}
+              aria-pressed={sourceFilter === 'all'}
+              className={clsx(
+                'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer shrink-0 font-sans',
+                sourceFilter === 'all'
+                  ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
+              )}
+            >
+              Tất cả ({events.length})
+            </button>
+          )}
           {sources.map((src) => {
             const count = events.filter((e) => e.source === src).length;
             return (
               <button
                 key={src}
                 type="button"
-                onClick={() => setSourceFilter(src)}
+                onClick={() => setSourceFilter(sourceFilter === src && isA4Mode ? 'all' : src)}
+                aria-pressed={sourceFilter === src}
                 className={clsx(
-                  'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer shrink-0 font-sans',
+                  'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer shrink-0 font-sans',
                   sourceFilter === src
-                    ? 'bg-zinc-200 text-zinc-950 font-semibold'
-                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
                 )}
               >
                 {src} ({count})
@@ -263,79 +298,96 @@ export function CompactEventTable({
             );
           })}
 
-          <div className="h-3 w-px bg-zinc-300 mx-1 shrink-0" />
+          <div className="h-3 w-px bg-zinc-300 dark:bg-zinc-700 mx-1 shrink-0" aria-hidden="true" />
 
           <button
             type="button"
             onClick={() => setOnlyImpactful((v) => !v)}
+            aria-pressed={onlyImpactful}
             className={clsx(
-              'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1 font-sans',
+              'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1 font-sans',
               onlyImpactful
-                ? 'bg-red-100 text-red-800 font-semibold border border-red-200'
-                : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                ? 'bg-red-100 dark:bg-red-950/70 text-red-800 dark:text-red-200 font-semibold border border-red-200 dark:border-red-800'
+                : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
             )}
           >
             <span>Bị trừ điểm ({penaltyCount})</span>
           </button>
         </div>
 
-        <div className="relative w-44 shrink-0 ml-2">
-          <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400" />
+        <div data-capture-hide="true" className="relative w-full sm:w-44 shrink-0">
+          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Lọc sự kiện hoặc mã luật"
             placeholder="Lọc sự kiện / mã..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-6 pr-2 py-0.5 bg-white border border-zinc-200 rounded text-[11px] text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 font-sans"
+            className="w-full pl-7 pr-2 py-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 rounded text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 font-sans"
           />
         </div>
       </div>
 
       {/* Dòng tóm tắt nhanh nguyên nhân trừ điểm */}
       {penaltyBreakdown.length > 0 && (
-        <div className="px-3.5 py-1.5 border-b border-red-200/70 bg-red-50/50 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-          <div className="flex flex-wrap items-center gap-1.5 text-red-900">
-            <AlertTriangle size={12} className="text-red-600 shrink-0" />
+        <div className="px-3.5 py-1.5 border-b border-red-200/70 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/35 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 text-red-900 dark:text-red-200">
+            <AlertTriangle size={13} className="text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
             <span className="font-semibold">Tóm tắt điểm phạt:</span>
             {penaltyBreakdown.map(([label, count]) => (
               <span
                 key={label}
-                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-white border border-red-200 font-mono text-[10.5px] text-red-700"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 border border-red-200 dark:border-red-800 font-mono text-xs text-red-800 dark:text-red-300"
               >
                 <span>{label}</span>
-                {count > 1 && <span className="text-red-500">×{count}</span>}
+                {count > 1 && <span className="text-red-600 dark:text-red-400">×{count}</span>}
               </span>
             ))}
           </div>
 
           <button
             type="button"
+            data-capture-hide="true"
             onClick={() => setOnlyImpactful((v) => !v)}
-            className="text-[10.5px] font-medium text-red-700 hover:text-red-900 underline underline-offset-2 cursor-pointer shrink-0 select-none"
+            className="text-xs font-medium text-red-700 dark:text-red-300 hover:text-red-900 dark:hover:text-red-100 underline underline-offset-2 cursor-pointer shrink-0 select-none"
           >
             {onlyImpactful ? 'Hiện tất cả sự kiện' : 'Chỉ xem cảnh báo trừ điểm'}
           </button>
         </div>
       )}
 
-      {/* Bảng sự kiện mật độ cao với table-fixed khóa kích thước cột */}
-      <div className="flex-1 overflow-y-auto select-text">
-        {filtered.length === 0 ? (
-          <div className="py-16 text-center text-zinc-400 text-xs font-sans">
-            Chưa ghi nhận sự kiện giám sát nào phù hợp ở vòng này.
+      {/* Bảng sự kiện mật độ cao */}
+      <div className={clsx('flex-1 select-text', isA4Mode ? 'overflow-visible' : 'overflow-auto')}>
+        {displayedEvents.length === 0 ? (
+          <div className="py-14 flex flex-col items-center justify-center text-center gap-2 text-zinc-600 dark:text-zinc-400 text-xs font-sans">
+            <div className="p-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+              <Shield size={16} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
+            </div>
+            <div className="font-medium text-zinc-800 dark:text-zinc-200">
+              Chưa ghi nhận sự kiện giám sát nào phù hợp ở vòng này
+            </div>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-xs">
+              Dữ liệu Sysmon, Windows Defender và Wazuh SIEM sẽ hiển thị theo thời gian thực khi bước Telemetry chạy.
+            </p>
           </div>
         ) : (
-          <table className="w-full table-fixed border-collapse text-left font-sans">
-            <thead className="sticky top-0 bg-zinc-50/95 border-b border-zinc-200 z-10 text-[11px] font-medium uppercase tracking-wider text-zinc-500 font-sans select-none">
+          <>
+          <table
+            className={clsx(
+              'w-full border-collapse text-left font-sans',
+              isA4Mode ? 'min-w-0 table-fixed' : 'min-w-[540px] table-fixed'
+            )}
+          >
+            <thead className="sticky top-0 bg-zinc-50/95 dark:bg-zinc-900/95 border-b border-zinc-200 dark:border-zinc-800 z-10 text-xs font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-400 font-sans select-none">
               <tr>
-                <th className="w-[82px] whitespace-nowrap py-2 pl-4 pr-2 font-medium">Thời gian</th>
-                <th className="w-[152px] whitespace-nowrap px-2 py-2 font-medium">Nguồn & Mã</th>
-                <th className="px-2 py-2 font-medium">Nội dung sự kiện</th>
-                <th className="w-[104px] whitespace-nowrap py-2 pl-2 pr-4 text-right font-medium">Tác động</th>
+                <th className={clsx('whitespace-nowrap pl-3 pr-1.5 font-medium', isA4Mode ? 'py-1.5 w-[13%]' : 'py-2 w-[5.75rem]')}>Thời gian</th>
+                <th className={clsx('whitespace-nowrap px-1.5 font-medium', isA4Mode ? 'py-1.5 w-[22%]' : 'py-2 w-[9.5rem]')}>Nguồn &amp; Mã</th>
+                <th className={clsx('px-2 font-medium', isA4Mode ? 'py-1.5' : 'py-2')}>Nội dung sự kiện</th>
+                <th className={clsx('whitespace-nowrap pl-1.5 pr-3 text-right font-medium', isA4Mode ? 'py-1.5 w-[15%]' : 'py-2 w-[6.75rem]')}>Tác động</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 font-sans">
-              {filtered.map((event, idx) => {
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80 font-sans">
+              {displayedEvents.map((event, idx) => {
                 const impact = getScoreImpact(event, scorecard, classificationStatus, hasC2Established);
                 const isPenalty = impact.num.startsWith('-');
                 const isSuccess = impact.num.includes('C2') || impact.num.startsWith('+');
@@ -349,80 +401,98 @@ export function CompactEventTable({
                     key={idx}
                     onClick={() => setExpandedIndex(isExpanded ? null : idx)}
                     className={clsx(
-                      'transition-colors cursor-pointer text-[12px] leading-snug align-top',
+                      'transition-colors cursor-pointer text-xs leading-snug align-top',
                       isPenalty
-                        ? 'bg-red-50/40 hover:bg-red-50/70 text-red-950'
+                        ? 'bg-red-50/45 dark:bg-red-950/30 hover:bg-red-50/80 dark:hover:bg-red-950/50 text-red-950 dark:text-red-100'
                         : isSuccess
-                        ? 'bg-emerald-50/40 hover:bg-emerald-50/70 text-emerald-950'
-                        : 'hover:bg-zinc-50/80 text-zinc-500'
+                        ? 'bg-emerald-50/45 dark:bg-emerald-950/30 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100'
+                        : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300'
                     )}
                   >
                     <td
                       className={clsx(
-                        'w-[82px] whitespace-nowrap py-2 pl-4 pr-2 font-mono text-[11px] tabular-nums',
-                        isZero ? 'text-zinc-400' : 'text-zinc-500 font-medium'
+                        'whitespace-nowrap pl-3 pr-1.5 font-mono text-xs tabular-nums',
+                        isA4Mode ? 'py-1.5' : 'py-2',
+                        isZero ? 'text-zinc-600 dark:text-zinc-400' : 'text-zinc-700 dark:text-zinc-300 font-medium'
                       )}
                     >
                       <div className="flex items-center gap-1">
                         {isExpanded ? (
-                          <ChevronDown size={11} className="text-zinc-400 shrink-0" />
+                          <ChevronDown size={12} className="text-zinc-600 dark:text-zinc-400 shrink-0" aria-hidden="true" />
                         ) : (
-                          <ChevronRight size={11} className="text-zinc-300 shrink-0" />
+                          <ChevronRight size={12} className="text-zinc-500 dark:text-zinc-500 shrink-0" aria-hidden="true" />
                         )}
                         <span>{formatTime(event.timestamp)}</span>
                       </div>
                     </td>
 
-                    <td className="w-[152px] whitespace-nowrap px-2 py-2 font-mono text-[11.5px] truncate">
-                      <span className={clsx('font-semibold', isZero ? 'text-zinc-600' : 'text-zinc-900')}>
+                    <td
+                      className={clsx(
+                        'px-1.5 font-mono text-xs',
+                        isA4Mode ? 'py-1.5 whitespace-normal break-words leading-tight' : 'py-2 whitespace-nowrap truncate'
+                      )}
+                    >
+                      <span className={clsx('font-semibold', isZero ? 'text-zinc-700 dark:text-zinc-300' : 'text-zinc-950 dark:text-zinc-50')}>
                         {event.source}
                       </span>{' '}
-                      <span className="text-zinc-400 text-[10.5px]">#{event.event_id}</span>
+                      <span className="text-zinc-600 dark:text-zinc-400 text-xs">#{event.event_id}</span>
                     </td>
 
-                    <td className={clsx('px-2 py-2', isZero ? 'text-zinc-600' : 'text-zinc-900 font-medium')}>
-                      <div className={clsx(isExpanded ? 'whitespace-normal break-words' : 'truncate')}>
+                    <td
+                      className={clsx(
+                        'px-2',
+                        isA4Mode ? 'py-1.5' : 'py-2',
+                        isZero ? 'text-zinc-700 dark:text-zinc-300' : 'text-zinc-950 dark:text-zinc-50 font-medium'
+                      )}
+                    >
+                      <div
+                        className={clsx(
+                          isExpanded || isA4Mode ? 'whitespace-normal break-words' : 'truncate',
+                          isA4Mode && a4DashboardLayout === 'split' && !isExpanded && 'line-clamp-2'
+                        )}
+                      >
                         {event.rule_name || event.event_type}
                       </div>
 
                       {isExpanded && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="mt-2 rounded-md border border-zinc-200 bg-white text-[11px] overflow-hidden cursor-auto shadow-2xs"
+                          className="mt-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs overflow-hidden cursor-auto shadow-2xs"
                         >
-                          <div className="px-2.5 py-1 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between text-[10px] text-zinc-500 select-none">
+                          <div className="px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400 select-none">
                             <span className="font-medium uppercase tracking-wider">
                               Thông tin chi tiết sự kiện ({event.event_type})
                             </span>
                             {detailEntries && (
                               <button
                                 type="button"
+                                aria-label={showRaw ? 'Chuyển sang dạng bảng' : 'Chuyển sang dạng JSON thô'}
                                 onClick={() =>
                                   setRawJsonMode((prev) => ({ ...prev, [idx]: !prev[idx] }))
                                 }
-                                className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 font-mono cursor-pointer"
+                                className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white font-mono cursor-pointer"
                               >
-                                <Code2 size={11} />
+                                <Code2 size={12} aria-hidden="true" />
                                 <span>{showRaw ? 'Dạng bảng' : 'JSON thô'}</span>
                               </button>
                             )}
                           </div>
 
                           {detailEntries && !showRaw ? (
-                            <div className="divide-y divide-zinc-100">
+                            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                               {detailEntries.map(([key, val]) => (
                                 <div key={key} className="grid grid-cols-12 gap-2 px-2.5 py-1.5 items-baseline">
-                                  <span className="col-span-4 font-sans font-medium text-zinc-500 truncate" title={key}>
+                                  <span className="col-span-4 font-sans font-medium text-zinc-600 dark:text-zinc-400 truncate" title={key}>
                                     {KEY_LABELS[key.toLowerCase()] || key}
                                   </span>
-                                  <span className="col-span-8 font-mono text-zinc-800 break-all whitespace-pre-wrap">
+                                  <span className="col-span-8 font-mono text-zinc-900 dark:text-zinc-100 break-all whitespace-pre-wrap">
                                     {val}
                                   </span>
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <pre className="p-2.5 font-mono text-[10.5px] text-zinc-700 overflow-x-auto whitespace-pre-wrap break-all">
+                            <pre className="p-2.5 font-mono text-xs text-zinc-800 dark:text-zinc-200 overflow-x-auto whitespace-pre-wrap break-all">
                               {typeof event.details === 'object'
                                 ? JSON.stringify(event.details, null, 2)
                                 : String(event.details || 'Không có dữ liệu chi tiết')}
@@ -432,7 +502,12 @@ export function CompactEventTable({
                       )}
                     </td>
 
-                    <td className="w-[104px] whitespace-nowrap py-2 pl-2 pr-4 text-right">
+                    <td
+                      className={clsx(
+                        'pl-1.5 pr-3 text-right',
+                        isA4Mode ? 'py-1.5 whitespace-normal' : 'py-2 whitespace-nowrap'
+                      )}
+                    >
                       <span className={clsx('font-medium text-xs', impact.color)}>
                         <span className="font-mono tabular-nums">{impact.num}</span>
                         <span className="font-sans">{impact.unit}</span>
@@ -443,6 +518,12 @@ export function CompactEventTable({
               })}
             </tbody>
           </table>
+          {truncatedEventCount > 0 && (
+            <div className="px-3.5 py-2 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs text-zinc-600 dark:text-zinc-400 font-sans">
+              Đang hiển thị {displayedEvents.length}/{filtered.length} sự kiện trọng tâm (ẩn bớt {truncatedEventCount} sự kiện Sysmon 0đ để vừa khung A4).
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

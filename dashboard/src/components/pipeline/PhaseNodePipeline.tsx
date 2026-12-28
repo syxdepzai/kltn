@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { WorkflowStep } from '../../types/workflow';
+import { useReportModeStore } from '../../store/reportModeStore';
 
 interface PhaseNodePipelineProps {
   steps: WorkflowStep[];
@@ -44,9 +45,9 @@ const DEFAULT_STEP_NAMES = [
 ];
 
 const PHASES = [
-  { id: 'plan', label: '01 · Chuẩn bị & Lập kế hoạch', indices: [0, 1, 2] },
-  { id: 'exec', label: '02 · Biên dịch & Thực thi', indices: [3, 4, 5] },
-  { id: 'eval', label: '03 · Giám sát & Đánh giá', indices: [6, 7] },
+  { id: 'plan', label: '01 · Chuẩn bị & Lập kế hoạch', shortLabel: '01 · Chuẩn bị & Lập KH', flex: 2.75, indices: [0, 1, 2] },
+  { id: 'exec', label: '02 · Biên dịch & Thực thi', shortLabel: '02 · Biên dịch & Thực thi', flex: 2.75, indices: [3, 4, 5] },
+  { id: 'eval', label: '03 · Giám sát & Đánh giá', shortLabel: '03 · Giám sát & Đánh giá', flex: 2.5, indices: [6, 7] },
 ];
 
 function formatDuration(ms: number): string {
@@ -68,8 +69,9 @@ function getConnectorState(
 const FlowConnector: React.FC<{
   state: 'done' | 'active' | 'error' | 'idle';
   className?: string;
-}> = ({ state, className = '' }) => (
-  <div className={`relative flex-1 min-w-[16px] h-[2px] ${className}`}>
+  compact?: boolean;
+}> = ({ state, className = '', compact = false }) => (
+  <div className={`relative flex-1 ${compact ? 'min-w-[6px]' : 'min-w-[16px]'} h-[2px] ${className}`}>
     {state === 'active' ? (
       <svg className="h-[2px] w-full overflow-visible" preserveAspectRatio="none">
         <line
@@ -89,16 +91,14 @@ const FlowConnector: React.FC<{
           state === 'done'
             ? 'bg-emerald-500'
             : state === 'error'
-            ? 'bg-red-400'
-            : 'bg-zinc-200'
+            ? 'bg-red-500'
+            : 'bg-zinc-200 dark:bg-zinc-700'
         }`}
       />
     )}
   </div>
 );
 
-// Global start timestamp cache persisting across component unmount/remount,
-// keyed by `${iterationKey}:${step_index}` so switching views never resets timers.
 const globalStepStartTimes: Record<string, number> = {};
 
 function parseStartTime(startedAt?: string | number): number | undefined {
@@ -118,6 +118,7 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
   selectedStepIndex = null,
   onSelectStep,
 }) => {
+  const isA4Mode = useReportModeStore((s) => s.isA4Mode);
   const [now, setNow] = useState(() => Date.now());
   const hasRunning = steps.some((s) => s.status === 'RUNNING');
   const iterPrefix = `${iterationKey ?? 'live'}:`;
@@ -140,7 +141,6 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
 
   useEffect(() => {
     if (!hasRunning) return;
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, [hasRunning]);
@@ -168,8 +168,12 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
   };
 
   return (
-    <div className="w-full shrink-0 overflow-hidden border-b border-zinc-200 bg-zinc-50/60 px-4 py-2 select-none font-sans">
-      <div className="flex w-full items-start">
+    <div
+      className={`w-full shrink-0 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 select-none font-sans ${
+        isA4Mode ? 'overflow-visible px-3 py-1.5' : 'overflow-x-auto no-scrollbar px-4 py-2'
+      }`}
+    >
+      <div className={`flex w-full items-start ${isA4Mode ? 'min-w-0' : 'min-w-[680px]'}`}>
         {PHASES.map((phase, phaseIdx) => {
           const prevPhaseLastStep =
             phaseIdx > 0
@@ -179,28 +183,33 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
 
           return (
             <React.Fragment key={phase.id}>
-              {/* Dây nối chuyển giữa các pha (căn thẳng tâm vòng tròn: 16px label + 6px gap + 16px bán kính) */}
               {phaseIdx > 0 && (
-                <div className="mt-[37px] flex w-8 shrink-0 items-center px-1">
+                <div
+                  className={`${
+                    isA4Mode ? 'mt-[1.95rem] w-3 px-0.5' : 'mt-[37px] w-8 px-1'
+                  } flex shrink-0 items-center`}
+                >
                   <FlowConnector
+                    compact={isA4Mode}
                     state={getConnectorState(prevPhaseLastStep, currPhaseFirstStep)}
                   />
                 </div>
               )}
 
-              {/* Khối từng pha */}
               <div
                 className="min-w-0"
-                style={{ flex: `${phase.indices.length} 1 0%` }}
+                style={{ flex: `${isA4Mode ? phase.flex : phase.indices.length} 1 0%` }}
               >
-                {/* Tiêu đề pha */}
-                <div className="mb-1.5 flex h-4 items-center justify-between px-1">
-                  <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    {phase.label}
+                <div className="mb-1 flex min-h-4 items-center justify-between px-1">
+                  <span
+                    className={`whitespace-nowrap text-xs font-semibold uppercase text-zinc-600 dark:text-zinc-400 ${
+                      isA4Mode ? 'tracking-normal' : 'truncate tracking-wider'
+                    }`}
+                  >
+                    {isA4Mode ? phase.shortLabel : phase.label}
                   </span>
                 </div>
 
-                {/* Hàng các nút bước + dây nối nội bộ */}
                 <div className="flex items-start">
                   {phase.indices.map((stepIdx, localIdx) => {
                     const step = getStepByIndex(stepIdx);
@@ -216,24 +225,28 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
                     return (
                       <React.Fragment key={step.step_index}>
                         {localIdx > 0 && (
-                          <div className="mt-[15px] flex flex-1 items-center px-1">
-                            <FlowConnector state={getConnectorState(prevStep, step)} />
+                          <div className={`${isA4Mode ? 'mt-[0.85rem] px-0.5' : 'mt-[15px] px-1'} flex flex-1 items-center`}>
+                            <FlowConnector compact={isA4Mode} state={getConnectorState(prevStep, step)} />
                           </div>
                         )}
 
                         <button
                           type="button"
                           onClick={() => onSelectStep?.(step)}
-                          className={`group flex w-[76px] shrink-0 flex-col items-center rounded-md py-0.5 transition-colors focus:outline-none cursor-pointer ${
-                            isSelected ? 'bg-blue-50/70' : 'hover:bg-zinc-100/80'
+                          aria-pressed={isSelected}
+                          aria-label={`Bước ${step.step_index + 1}: ${step.name} (${step.status})`}
+                          className={`group flex shrink-0 flex-col items-center rounded-md py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 cursor-pointer ${
+                            isA4Mode ? 'flex-1 min-w-[3.6rem] max-w-[5rem]' : 'w-[4.75rem]'
+                          } ${
+                            isSelected
+                              ? 'bg-blue-50/80 dark:bg-blue-950/60 ring-1 ring-blue-300 dark:ring-blue-700'
+                              : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70'
                           }`}
                         >
-                          {/* Vòng tròn chứa Icon ngữ nghĩa */}
-                          <div className="relative flex h-8 w-8 items-center justify-center">
-                            {/* Vòng cung xoay ngoài cùng khi RUNNING */}
+                          <div className={`relative flex items-center justify-center ${isA4Mode ? 'h-7 w-7' : 'h-8 w-8'}`}>
                             {isRunning && (
                               <svg
-                                className="pointer-events-none absolute -inset-1 h-10 w-10 animate-spin text-blue-600"
+                                className="pointer-events-none absolute -inset-1 h-9 w-9 animate-spin text-blue-600 dark:text-blue-400"
                                 viewBox="0 0 40 40"
                                 fill="none"
                               >
@@ -254,55 +267,54 @@ export const PhaseNodePipeline: React.FC<PhaseNodePipelineProps> = ({
                               </svg>
                             )}
 
-                            {/* Thân vòng tròn */}
                             <div
-                              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all duration-200 ${
+                              className={`flex items-center justify-center rounded-full border transition-all duration-200 ${
+                                isA4Mode ? 'h-7 w-7' : 'h-8 w-8'
+                              } ${
                                 isRunning
-                                  ? 'border-blue-600 bg-blue-50 text-blue-600'
+                                  ? 'border-blue-600 dark:border-blue-400 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
                                   : isSuccess
-                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
                                   : isFailed
-                                  ? 'border-red-500 bg-red-50 text-red-600'
-                                  : 'border-zinc-200 bg-white text-zinc-400 group-hover:border-zinc-300'
+                                  ? 'border-red-500 bg-red-50 dark:bg-red-950/70 text-red-700 dark:text-red-300'
+                                  : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 group-hover:border-zinc-400 dark:group-hover:border-zinc-500'
                               }`}
                             >
-                              <Icon className="h-3.5 w-3.5 stroke-[2]" />
+                              <Icon className="h-3.5 w-3.5 stroke-[2]" aria-hidden="true" />
                             </div>
 
-                            {/* Huy hiệu trạng thái nhỏ ở góc dưới-phải */}
                             {isSuccess && (
-                              <span className="absolute -right-0.5 -bottom-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-zinc-50">
-                                <Check className="h-2 w-2 stroke-[3]" />
+                              <span className="absolute -right-0.5 -bottom-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-zinc-50 dark:ring-zinc-900">
+                                <Check className="h-2 w-2 stroke-[3]" aria-hidden="true" />
                               </span>
                             )}
                             {isFailed && (
-                              <span className="absolute -right-0.5 -bottom-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-white ring-2 ring-zinc-50">
-                                <X className="h-2 w-2 stroke-[3]" />
+                              <span className="absolute -right-0.5 -bottom-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-600 text-white ring-2 ring-zinc-50 dark:ring-zinc-900">
+                                <X className="h-2 w-2 stroke-[3]" aria-hidden="true" />
                               </span>
                             )}
                           </div>
 
-                          {/* Tên bước + thời gian chạy */}
                           <span
-                            className={`mt-1.5 max-w-full truncate text-[11px] font-medium leading-tight ${
+                            className={`mt-1 max-w-full truncate text-xs font-medium leading-tight ${
                               isRunning
-                                ? 'text-blue-700'
+                                ? 'text-blue-700 dark:text-blue-400'
                                 : isFailed
-                                ? 'text-red-600'
+                                ? 'text-red-700 dark:text-red-400'
                                 : isSuccess
-                                ? 'text-zinc-900'
-                                : 'text-zinc-400'
+                                ? 'text-zinc-950 dark:text-zinc-100'
+                                : 'text-zinc-600 dark:text-zinc-400'
                             }`}
                           >
                             {step.name}
                           </span>
                           <span
-                            className={`h-3.5 font-mono text-[10px] tabular-nums leading-tight ${
+                            className={`font-mono text-xs tabular-nums leading-tight ${
                               isRunning
-                                ? 'font-medium text-blue-600'
+                                ? 'font-medium text-blue-700 dark:text-blue-400'
                                 : isFailed
-                                ? 'text-red-500'
-                                : 'text-zinc-400'
+                                ? 'text-red-600 dark:text-red-400'
+                                : 'text-zinc-600 dark:text-zinc-400'
                             }`}
                           >
                             {step.status !== 'PENDING' ? formatDuration(liveMs) : '—'}

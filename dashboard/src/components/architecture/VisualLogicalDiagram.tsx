@@ -190,18 +190,18 @@ const LOGICAL_DATA: LayerNode[] = [
     subtitle: 'Giao diện Giám sát, Điều phối Phiên chạy & Chấm điểm 3 Thành phần',
     badge: 'Control Plane',
     color: {
-      bg: 'bg-blue-50/70',
-      border: 'border-blue-300',
-      text: 'text-blue-900',
-      badgeBg: 'bg-blue-100',
-      badgeText: 'text-blue-800',
+      bg: 'bg-blue-50/70 dark:bg-blue-950/30',
+      border: 'border-blue-300 dark:border-blue-800',
+      text: 'text-blue-950 dark:text-blue-100',
+      badgeBg: 'bg-blue-100 dark:bg-blue-900/70',
+      badgeText: 'text-blue-800 dark:text-blue-200',
     },
     liveMetricKey: 'layer-1',
     components: [
       {
         name: 'Vite React Dashboard',
-        tech: 'React 18 + Zustand + Tailwind',
-        desc: 'Giao diện giám sát vận hành thời gian thực, hiển thị radar scorecard & timeline.',
+        tech: 'React 19 + Zustand + Tailwind',
+        desc: 'Giao diện giám sát vận hành thời gian thực, hiển thị scorecard & timeline.',
         inOut: 'In: WebSocket streams | Out: User commands (Start/Abort)',
         contractKey: 'ws-live',
       },
@@ -227,11 +227,11 @@ const LOGICAL_DATA: LayerNode[] = [
     subtitle: 'Mô hình Suy luận Chain-of-Thought DeepSeek-R1 & Bandit Tối ưu',
     badge: 'AI Core',
     color: {
-      bg: 'bg-indigo-50/70',
-      border: 'border-indigo-300',
-      text: 'text-indigo-900',
-      badgeBg: 'bg-indigo-100',
-      badgeText: 'text-indigo-800',
+      bg: 'bg-indigo-50/70 dark:bg-indigo-950/30',
+      border: 'border-indigo-300 dark:border-indigo-800',
+      text: 'text-indigo-950 dark:text-indigo-100',
+      badgeBg: 'bg-indigo-100 dark:bg-indigo-900/70',
+      badgeText: 'text-indigo-800 dark:text-indigo-200',
     },
     liveMetricKey: 'layer-2',
     components: [
@@ -257,11 +257,11 @@ const LOGICAL_DATA: LayerNode[] = [
     subtitle: 'Sinh mã Tự động Jinja2 & Trình biên dịch C++ PE64 MSVC',
     badge: 'Build Pipeline',
     color: {
-      bg: 'bg-emerald-50/70',
-      border: 'border-emerald-300',
-      text: 'text-emerald-900',
-      badgeBg: 'bg-emerald-100',
-      badgeText: 'text-emerald-800',
+      bg: 'bg-emerald-50/70 dark:bg-emerald-950/30',
+      border: 'border-emerald-300 dark:border-emerald-800',
+      text: 'text-emerald-950 dark:text-emerald-100',
+      badgeBg: 'bg-emerald-100 dark:bg-emerald-900/70',
+      badgeText: 'text-emerald-800 dark:text-emerald-200',
     },
     liveMetricKey: 'layer-3',
     components: [
@@ -287,11 +287,11 @@ const LOGICAL_DATA: LayerNode[] = [
     subtitle: 'Máy ảo Thao trường Windows 11 & Cơ chế Xâm nhập Bộ nhớ',
     badge: 'Victim Sandbox',
     color: {
-      bg: 'bg-amber-50/70',
-      border: 'border-amber-300',
-      text: 'text-amber-900',
-      badgeBg: 'bg-amber-100',
-      badgeText: 'text-amber-800',
+      bg: 'bg-amber-50/70 dark:bg-amber-950/25',
+      border: 'border-amber-300 dark:border-amber-800',
+      text: 'text-amber-950 dark:text-amber-100',
+      badgeBg: 'bg-amber-100 dark:bg-amber-900/70',
+      badgeText: 'text-amber-800 dark:text-amber-200',
     },
     liveMetricKey: 'layer-4',
     components: [
@@ -317,11 +317,11 @@ const LOGICAL_DATA: LayerNode[] = [
     subtitle: 'Thu thập Sự kiện Sysmon v15, Luật Wazuh EDR & Kiểm chứng Meterpreter',
     badge: 'EDR Telemetry',
     color: {
-      bg: 'bg-purple-50/70',
-      border: 'border-purple-300',
-      text: 'text-purple-900',
-      badgeBg: 'bg-purple-100',
-      badgeText: 'text-purple-800',
+      bg: 'bg-purple-50/70 dark:bg-purple-950/30',
+      border: 'border-purple-300 dark:border-purple-800',
+      text: 'text-purple-950 dark:text-purple-100',
+      badgeBg: 'bg-purple-100 dark:bg-purple-900/70',
+      badgeText: 'text-purple-800 dark:text-purple-200',
     },
     liveMetricKey: 'layer-5',
     components: [
@@ -350,7 +350,6 @@ export function VisualLogicalDiagram() {
   const [activeContractKey, setActiveContractKey] = useState<string>('ws-live');
   const [copiedContract, setCopiedContract] = useState<boolean>(false);
 
-  // Live store data
   const campaign = useCampaignStore((s) => s.campaign);
   const systemHealth = useCampaignStore((s) => s.systemHealth);
   const securityEvents = useCampaignStore((s) => s.securityEvents);
@@ -360,62 +359,59 @@ export function VisualLogicalDiagram() {
 
   const activeHighlightId = hoveredLayer || selectedLayer;
   const current = LOGICAL_DATA.find((l) => l.id === selectedLayer) || LOGICAL_DATA[0];
-
   const currentContract = CONTRACT_DEFINITIONS[activeContractKey] || CONTRACT_DEFINITIONS['ws-live'];
 
-  // Handle contract copy
   const handleCopyContract = () => {
     navigator.clipboard.writeText(JSON.stringify(currentContract.payload, null, 2));
     setCopiedContract(true);
     setTimeout(() => setCopiedContract(false), 2000);
   };
 
-  // Helper for live metric badge
   const renderLiveLayerMetric = (layerId: string) => {
     switch (layerId) {
       case 'layer-1':
         return (
-          <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-zinc-600">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" aria-hidden="true" />
             <span>WS: {campaign.is_running ? 'STREAMING' : 'READY'}</span>
-            <span className="text-zinc-300">|</span>
+            <span className="text-zinc-400 dark:text-zinc-600">|</span>
             <span>{systemHealth?.duration_ms ? `${Math.round(systemHealth.duration_ms)}ms` : '24ms'}</span>
           </div>
         );
       case 'layer-2':
         return (
-          <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-zinc-600">
-            <Cpu size={11} className="text-indigo-600" />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+            <Cpu size={12} className="text-indigo-700 dark:text-indigo-400" aria-hidden="true" />
             <span>DeepSeek-R1-32B</span>
-            <span className="text-zinc-300">|</span>
-            <span className="text-indigo-700 font-bold">{reasoningEntries.length} CoT trace</span>
+            <span className="text-zinc-400 dark:text-zinc-600">|</span>
+            <span className="text-indigo-700 dark:text-indigo-300 font-bold">{reasoningEntries.length} CoT trace</span>
           </div>
         );
       case 'layer-3':
         return (
-          <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-zinc-600">
-            <Code2 size={11} className="text-emerald-600" />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+            <Code2 size={12} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             <span>MSVC cl.exe x64</span>
-            <span className="text-zinc-300">|</span>
+            <span className="text-zinc-400 dark:text-zinc-600">|</span>
             <span>/MT Static</span>
           </div>
         );
       case 'layer-4':
         return (
-          <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-zinc-600">
-            <Terminal size={11} className="text-amber-600" />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+            <Terminal size={12} className="text-amber-700 dark:text-amber-400" aria-hidden="true" />
             <span>{envInfo.target_ip || '192.168.122.150'}</span>
-            <span className="text-zinc-300">|</span>
+            <span className="text-zinc-400 dark:text-zinc-600">|</span>
             <span>SSH:2222</span>
           </div>
         );
       case 'layer-5':
         return (
-          <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-zinc-600">
-            <Radio size={11} className="text-purple-600" />
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300">
+            <Radio size={12} className="text-purple-700 dark:text-purple-400" aria-hidden="true" />
             <span>Sysmon+Wazuh</span>
-            <span className="text-zinc-300">|</span>
-            <span className="text-rose-600 font-bold">{securityEvents.length} logs</span>
+            <span className="text-zinc-400 dark:text-zinc-600">|</span>
+            <span className="text-rose-700 dark:text-rose-400 font-bold">{securityEvents.length} logs</span>
           </div>
         );
       default:
@@ -426,41 +422,41 @@ export function VisualLogicalDiagram() {
   return (
     <div className="space-y-6">
       {/* Overview Banner */}
-      <div className="bg-white border border-zinc-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-2">
-            <Layers size={14} className="text-blue-600" />
-            <span>Sơ đồ 5 Tầng Kiến trúc Phần mềm (AI-WATF Datadog Service Blueprint)</span>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
+            <Layers size={14} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+            <span>Sơ đồ 5 Tầng Kiến trúc Phần mềm (AI-WATF Service Blueprint)</span>
           </h3>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
             Mô hình phân tầng khép kín: Control Plane ➔ AI Brain ➔ Weaponization ➔ Target Endpoint ➔ SIEM Telemetry
           </p>
         </div>
 
-        {/* Live System Indicator */}
-        <div className="flex items-center gap-2 text-[11px] font-mono bg-zinc-50 px-3 py-1.5 rounded-md text-zinc-700 border border-zinc-200 shrink-0">
-          <Activity size={13} className="text-emerald-600 animate-pulse" />
+        <div className="flex items-center gap-2 text-xs font-mono bg-zinc-50 dark:bg-zinc-900 px-3 py-1.5 rounded-md text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 shrink-0">
+          <Activity size={13} className="text-emerald-600 dark:text-emerald-400 animate-pulse" aria-hidden="true" />
           <span>Trạng thái:</span>
-          <span className="font-semibold text-emerald-700">
+          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
             {campaign.is_running ? 'ĐANG CHẠY CHIẾN DỊCH' : 'SẴN SÀNG ĐIỀU PHỐI'}
           </span>
           {currentScorecard && (
             <>
-              <span className="text-zinc-300">|</span>
-              <span>Điểm: <strong className="text-blue-700">{currentScorecard.total_weighted_score.toFixed(1)}đ</strong></span>
+              <span className="text-zinc-400 dark:text-zinc-600">|</span>
+              <span>
+                Điểm: <strong className="text-blue-700 dark:text-blue-400">{currentScorecard.total_weighted_score.toFixed(1)}đ</strong>
+              </span>
             </>
           )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: 5 Interactive Layer Bars with Connecting Flow Buses (Col 7) */}
+        {/* Left: 5 Interactive Layer Bars */}
         <div className="lg:col-span-7 space-y-3">
           {LOGICAL_DATA.map((layer, idx) => {
             const isSelected = selectedLayer === layer.id;
             return (
               <div key={layer.id} className="relative">
-                {/* Inter-layer Protocol Bus between layers */}
                 {idx > 0 && (
                   <div className="flex items-center justify-center my-1 relative z-10">
                     <button
@@ -475,17 +471,17 @@ export function VisualLogicalDiagram() {
                         setActiveContractKey(contractMap[idx] || 'ws-live');
                         setInspectorTab('contract');
                       }}
-                      className="px-2.5 py-0.5 rounded-full bg-white hover:bg-blue-50 border border-zinc-300 hover:border-blue-300 text-[10px] font-mono text-zinc-600 hover:text-blue-700 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                      className="px-2.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 hover:bg-blue-50 dark:hover:bg-blue-950/60 border border-zinc-300 dark:border-zinc-700 hover:border-blue-400 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                       title="Bấm để kiểm tra hợp đồng dữ liệu giữa 2 tầng"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
                       <span>
                         {idx === 1 && 'POST /v1/chat/completions (CoT prompt & tactic)'}
                         {idx === 2 && 'Jinja2 IPC Context (4-slot JSON)'}
                         {idx === 3 && 'SSH SCP :2222 (payload.exe staging)'}
                         {idx === 4 && 'Sysmon EventLog + TCP :4444 Meterpreter'}
                       </span>
-                      <ChevronRight size={10} className="text-zinc-400" />
+                      <ChevronRight size={11} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                     </button>
                   </div>
                 )}
@@ -493,7 +489,6 @@ export function VisualLogicalDiagram() {
                 <div
                   onClick={() => {
                     setSelectedLayer(layer.id);
-                    // Also set corresponding contract
                     if (layer.components[0]?.contractKey) {
                       setActiveContractKey(layer.components[0].contractKey);
                     }
@@ -504,17 +499,17 @@ export function VisualLogicalDiagram() {
                     'p-3.5 rounded-xl border transition-all cursor-pointer relative overflow-hidden duration-150',
                     layer.color.bg,
                     isSelected
-                      ? `${layer.color.border} ring-2 ring-blue-500/30 shadow-xs scale-[1.008] opacity-100`
+                      ? `${layer.color.border} ring-2 ring-blue-500/30 shadow-xs opacity-100`
                       : activeHighlightId
-                      ? 'border-zinc-200 bg-zinc-50/50 opacity-50 hover:opacity-100'
-                      : 'border-zinc-200 hover:border-zinc-300 bg-zinc-50/70 opacity-100'
+                      ? 'border-zinc-200 dark:border-zinc-800 opacity-65 hover:opacity-100'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 opacity-100'
                   )}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div
                         className={clsx(
-                          'w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold border',
+                          'w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold border shrink-0',
                           layer.color.badgeBg,
                           layer.color.badgeText,
                           layer.color.border
@@ -524,7 +519,7 @@ export function VisualLogicalDiagram() {
                       </div>
                       <div>
                         <h4 className={clsx('text-xs font-bold', layer.color.text)}>{layer.name}</h4>
-                        <p className="text-[11px] text-zinc-500 mt-0.5">{layer.subtitle}</p>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">{layer.subtitle}</p>
                       </div>
                     </div>
 
@@ -532,20 +527,21 @@ export function VisualLogicalDiagram() {
                       {renderLiveLayerMetric(layer.id)}
                       <ChevronRight
                         size={14}
+                        aria-hidden="true"
                         className={clsx(
                           'transition-transform',
-                          isSelected ? 'text-blue-600 translate-x-0.5' : 'text-zinc-400'
+                          isSelected ? 'text-blue-700 dark:text-blue-400 translate-x-0.5' : 'text-zinc-600 dark:text-zinc-400'
                         )}
                       />
                     </div>
                   </div>
 
-                  {/* Component preview chips */}
-                  <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-zinc-200/60">
-                    <span className="text-[10px] text-zinc-400 font-mono mr-1">Modules:</span>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-mono mr-1">Modules:</span>
                     {layer.components.map((c) => (
-                      <span
+                      <button
                         key={c.name}
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedLayer(layer.id);
@@ -554,10 +550,10 @@ export function VisualLogicalDiagram() {
                             setInspectorTab('contract');
                           }
                         }}
-                        className="px-2 py-0.5 bg-white text-zinc-700 text-[10px] font-mono rounded border border-zinc-200 hover:border-blue-400 hover:text-blue-700 transition-colors shadow-2xs"
+                        className="px-2 py-0.5 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 text-[11px] font-mono rounded border border-zinc-200 dark:border-zinc-700 hover:border-blue-500 hover:text-blue-700 dark:hover:text-blue-300 transition-colors shadow-2xs cursor-pointer"
                       >
                         {c.name}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -566,64 +562,64 @@ export function VisualLogicalDiagram() {
           })}
         </div>
 
-        {/* Right: Selected Layer Deep-Dive / Contract Inspector Drawer (Col 5) */}
-        <div className="lg:col-span-5 bg-white border border-zinc-200 rounded-xl shadow-xs overflow-hidden sticky top-4">
-          {/* Header with Switcher Tabs */}
-          <div className="p-3 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between">
-            <div className="flex items-center gap-1 bg-white p-0.5 rounded-md border border-zinc-200">
+        {/* Right: Inspector Drawer */}
+        <div className="lg:col-span-5 bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden sticky top-4">
+          <div className="p-3 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 bg-white dark:bg-zinc-950 p-0.5 rounded-md border border-zinc-200 dark:border-zinc-700">
               <button
                 type="button"
                 onClick={() => setInspectorTab('contract')}
+                aria-pressed={inspectorTab === 'contract'}
                 className={clsx(
                   'px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5',
                   inspectorTab === 'contract'
-                    ? 'bg-zinc-900 text-white shadow-2xs'
-                    : 'text-zinc-600 hover:text-zinc-950'
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
                 )}
               >
-                <FileJson size={12} />
-                <span>Thanh tra Hợp đồng (Contract)</span>
+                <FileJson size={12} aria-hidden="true" />
+                <span>Hợp đồng (Contract)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setInspectorTab('components')}
+                aria-pressed={inspectorTab === 'components'}
                 className={clsx(
                   'px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5',
                   inspectorTab === 'components'
-                    ? 'bg-zinc-900 text-white shadow-2xs'
-                    : 'text-zinc-600 hover:text-zinc-950'
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
                 )}
               >
-                <Layers size={12} />
+                <Layers size={12} aria-hidden="true" />
                 <span>Thành phần Tầng</span>
               </button>
             </div>
 
-            <span className={clsx('px-2 py-0.5 rounded text-[10px] font-bold border font-mono', current.color.badgeBg, current.color.badgeText, current.color.border)}>
+            <span className={clsx('px-2 py-0.5 rounded text-[11px] font-bold border font-mono', current.color.badgeBg, current.color.badgeText, current.color.border)}>
               {current.badge}
             </span>
           </div>
 
-          {/* Tab 1: Contract Inspector */}
           {inspectorTab === 'contract' ? (
             <div className="p-4 space-y-3.5">
-              {/* Contract Protocol Selector */}
               <div>
-                <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-400 block mb-1.5">
+                <span className="text-[11px] uppercase font-mono tracking-wider text-zinc-600 dark:text-zinc-400 block mb-1.5">
                   Chọn Hợp đồng truyền tải (Protocol Payload):
                 </span>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {Object.entries(CONTRACT_DEFINITIONS).map(([key, def]) => (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setActiveContractKey(key)}
+                      aria-pressed={activeContractKey === key}
                       className={clsx(
-                        'px-2 py-1 rounded text-[10.5px] font-mono transition-colors cursor-pointer border',
+                        'px-2 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer border',
                         activeContractKey === key
-                          ? 'bg-blue-600 text-white border-blue-600 font-semibold'
-                          : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-200'
+                          ? 'bg-blue-700 text-white border-blue-700 font-semibold'
+                          : 'bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                       )}
                     >
                       {def.title.split(' ')[0]}
@@ -632,40 +628,39 @@ export function VisualLogicalDiagram() {
                 </div>
               </div>
 
-              {/* Contract Card */}
-              <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
-                    <Code2 size={13} className="text-blue-600" />
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-zinc-950 dark:text-zinc-50 flex items-center gap-1.5">
+                    <Code2 size={13} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
                     <span>{currentContract.title}</span>
                   </div>
                   <button
                     type="button"
                     onClick={handleCopyContract}
-                    className="flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-medium bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-200 transition-colors cursor-pointer"
+                    aria-label="Sao chép JSON hợp đồng"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition-colors cursor-pointer"
                   >
-                    {copiedContract ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                    {copiedContract ? <Check size={11} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}
                     <span>{copiedContract ? 'Đã sao chép' : 'Sao chép JSON'}</span>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[10.5px] font-mono pt-1 border-t border-zinc-200">
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono pt-1.5 border-t border-zinc-200 dark:border-zinc-800">
                   <div>
-                    <span className="text-zinc-400 block">Giao thức:</span>
-                    <span className="text-zinc-800 font-medium">{currentContract.protocol}</span>
+                    <span className="text-zinc-600 dark:text-zinc-400 block">Giao thức:</span>
+                    <span className="text-zinc-900 dark:text-zinc-100 font-medium">{currentContract.protocol}</span>
                   </div>
                   <div>
-                    <span className="text-zinc-400 block">Chiều truyền:</span>
-                    <span className="text-zinc-800 font-medium">{currentContract.direction}</span>
+                    <span className="text-zinc-600 dark:text-zinc-400 block">Chiều truyền:</span>
+                    <span className="text-zinc-900 dark:text-zinc-100 font-medium">{currentContract.direction}</span>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-zinc-600 leading-snug">{currentContract.description}</p>
+                <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-snug">{currentContract.description}</p>
               </div>
 
-              {/* JSON Code Viewer */}
-              <div className="border border-zinc-200 rounded-lg overflow-hidden bg-zinc-900 text-zinc-100 font-mono text-[11px]">
-                <div className="px-3 py-1.5 bg-zinc-800/80 border-b border-zinc-700/60 flex items-center justify-between text-[10px] text-zinc-400">
+              <div className="border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden bg-zinc-950 text-zinc-100 font-mono text-xs">
+                <div className="px-3 py-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between text-[11px] text-zinc-300">
                   <span>payload_schema.json</span>
                   <span>application/json</span>
                 </div>
@@ -675,31 +670,30 @@ export function VisualLogicalDiagram() {
               </div>
             </div>
           ) : (
-            /* Tab 2: Components List */
             <div className="p-4 space-y-3">
-              <div className="text-[11px] text-zinc-500">
-                Các thành phần phần mềm trực thuộc <strong className="text-zinc-800">{current.name}</strong>:
+              <div className="text-xs text-zinc-600 dark:text-zinc-400">
+                Các thành phần phần mềm trực thuộc <strong className="text-zinc-900 dark:text-zinc-100">{current.name}</strong>:
               </div>
 
               {current.components.map((comp) => (
                 <div
                   key={comp.name}
-                  className="p-3 bg-zinc-50/70 rounded-lg border border-zinc-200 text-xs space-y-1.5 hover:bg-zinc-50 transition-colors"
+                  className="p-3 bg-zinc-50/70 dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 transition-colors"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-zinc-900 text-xs flex items-center gap-1.5">
-                      <CheckCircle2 size={13} className="text-emerald-600" />
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-bold text-zinc-950 dark:text-zinc-50 text-xs flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       {comp.name}
                     </span>
-                    <span className="text-[10px] font-mono text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                    <span className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800">
                       {comp.tech}
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-zinc-600 leading-snug">{comp.desc}</p>
+                  <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-snug">{comp.desc}</p>
 
-                  <div className="text-[10px] font-mono bg-white p-1.5 rounded border border-zinc-200 text-zinc-500">
-                    <strong className="text-zinc-700 font-semibold">I/O:</strong> {comp.inOut}
+                  <div className="text-[11px] font-mono bg-white dark:bg-zinc-950 p-1.5 rounded border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
+                    <strong className="text-zinc-900 dark:text-zinc-100 font-semibold">I/O:</strong> {comp.inOut}
                   </div>
 
                   {comp.contractKey && (
@@ -709,9 +703,9 @@ export function VisualLogicalDiagram() {
                         setActiveContractKey(comp.contractKey!);
                         setInspectorTab('contract');
                       }}
-                      className="text-[10.5px] font-mono text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer mt-1"
+                      className="text-xs font-mono text-blue-700 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 flex items-center gap-1 cursor-pointer mt-1"
                     >
-                      <FileJson size={11} />
+                      <FileJson size={12} aria-hidden="true" />
                       <span>Xem hợp đồng payload liên kết</span>
                     </button>
                   )}

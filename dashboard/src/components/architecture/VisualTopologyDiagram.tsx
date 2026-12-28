@@ -23,7 +23,7 @@ const MACHINES: MachineNode[] = [
     role: 'Central AI Engine, Web Server & Cross-Compiler',
     ip: 'Public IP / Container localhost',
     badge: 'Central Brain',
-    badgeColor: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    badgeColor: 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800',
     icon: Cpu,
     ports: [
       { port: '8000', name: 'FastAPI / WebSocket (/ws/live)' },
@@ -50,7 +50,7 @@ const MACHINES: MachineNode[] = [
     role: 'Victim Execution Sandbox & Security Sensors',
     ip: '192.168.152.137 (Tunnel: 127.0.0.1:2222)',
     badge: 'Victim Sandbox',
-    badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    badgeColor: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
     icon: Shield,
     ports: [
       { port: '22', name: 'OpenSSH Server (agent:0101)' },
@@ -73,7 +73,7 @@ const MACHINES: MachineNode[] = [
     role: 'Exploit Listener & Metasploit Handler Server',
     ip: '192.168.152.10 (msfrpcd: 127.0.0.1:55553)',
     badge: 'C2 / Handler',
-    badgeColor: 'bg-rose-100 text-rose-800 border-rose-200',
+    badgeColor: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800',
     icon: Terminal,
     ports: [
       { port: '4444', name: 'Metasploit Multi/Handler' },
@@ -96,7 +96,7 @@ const MACHINES: MachineNode[] = [
     role: 'Centralized SIEM & Telemetry Analytics',
     ip: '192.168.152.134 (Tunnel: 127.0.0.1:9200)',
     badge: 'SIEM / EDR',
-    badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
+    badgeColor: 'bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800',
     icon: Network,
     ports: [
       { port: '9200', name: 'Wazuh Indexer (Elasticsearch)' },
@@ -119,7 +119,7 @@ const MACHINES: MachineNode[] = [
     role: 'Hypervisor Host, SSH Tunnel Broker & Operator GUI',
     ip: 'Localhost / 192.168.152.1',
     badge: 'Hypervisor Host',
-    badgeColor: 'bg-slate-100 text-slate-800 border-slate-300',
+    badgeColor: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
     icon: Laptop,
     ports: [
       { port: '5173', name: 'Vite Dashboard Web UI' },
@@ -147,61 +147,61 @@ export function VisualTopologyDiagram() {
   return (
     <div className="space-y-6">
       {/* Topology Header */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex items-center justify-between">
+      <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-            <Network size={14} className="text-emerald-600" />
-            <span>Sơ đồ Đấu nối Vật lý & Topology Mạng (5 Máy Thực tế)</span>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <Network size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>Sơ đồ Đấu nối Vật lý &amp; Topology Mạng (5 Máy Thực tế)</span>
           </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
             Bản đồ hạ tầng phòng lab thực chiến: Mạng nội bộ 192.168.152.0/24 đấu nối RunPod Cloud qua SSH Reverse Tunnels
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 status-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
             Lab Subnet: 192.168.152.0/24
           </span>
         </div>
       </div>
 
-      {/* Visual Interactive Network Graph (Vector Flow Representation) */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-2xs relative overflow-hidden">
-        {/* Background Network Grid Pattern */}
-        <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
+      {/* Visual Interactive Network Graph */}
+      <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 shadow-2xs relative overflow-hidden">
+        <div className="absolute inset-0 dot-grid-subtle opacity-60 pointer-events-none" />
 
         {/* Central Core: RunPod Cloud Node */}
         <div className="relative z-10 flex flex-col items-center mb-8">
-          <div
+          <button
+            type="button"
             onClick={() => setSelectedMachine('runpod')}
+            aria-pressed={selectedMachine === 'runpod'}
             className={clsx(
-              'p-4 rounded-xl border-2 transition-all cursor-pointer text-center max-w-md w-full shadow-md bg-white',
+              'p-4 rounded-xl border-2 transition-all cursor-pointer text-center max-w-md w-full shadow-md bg-white dark:bg-zinc-900',
               selectedMachine === 'runpod'
-                ? 'border-indigo-600 ring-4 ring-indigo-500/10 scale-105'
-                : 'border-slate-300 hover:border-indigo-400'
+                ? 'border-indigo-600 dark:border-blue-500 ring-4 ring-indigo-500/15 dark:ring-blue-500/25'
+                : 'border-zinc-300 dark:border-zinc-700 hover:border-indigo-400 dark:hover:border-blue-400'
             )}
           >
-            <div className="flex items-center justify-center gap-2 mb-1">
-              <Cpu size={18} className="text-indigo-600" />
-              <span className="font-bold text-xs text-slate-900">RunPod AI Cloud Container</span>
-              <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-100 text-indigo-800 font-semibold border border-indigo-200">
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+              <Cpu size={18} className="text-indigo-600 dark:text-blue-400" aria-hidden="true" />
+              <span className="font-bold text-xs text-zinc-950 dark:text-zinc-50">RunPod AI Cloud Container</span>
+              <span className="px-2 py-0.5 rounded text-[11px] bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 font-semibold border border-indigo-200 dark:border-indigo-800">
                 Core Brain
               </span>
             </div>
-            <div className="font-mono text-[11px] text-slate-500 mb-2">
+            <div className="font-mono text-xs text-zinc-600 dark:text-zinc-400 mb-2">
               Public IP • FastAPI Daemon :8000 • Ollama DeepSeek-R1 :11434
             </div>
-            <div className="flex flex-wrap justify-center gap-1.5 text-[10px] font-mono">
-              <span className="bg-slate-100 px-1.5 py-0.5 rounded border">Tunnel: 2222 (Win11)</span>
-              <span className="bg-slate-100 px-1.5 py-0.5 rounded border">Tunnel: 9200 (Wazuh)</span>
-              <span className="bg-slate-100 px-1.5 py-0.5 rounded border">Tunnel: 55553 (MSF)</span>
+            <div className="flex flex-wrap justify-center gap-1.5 text-[11px] font-mono text-zinc-800 dark:text-zinc-200">
+              <span className="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">Tunnel: 2222 (Win11)</span>
+              <span className="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">Tunnel: 9200 (Wazuh)</span>
+              <span className="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">Tunnel: 55553 (MSF)</span>
             </div>
-          </div>
+          </button>
 
-          {/* Bus Connector Arrows */}
-          <div className="h-8 w-0.5 bg-gradient-to-b from-indigo-500 to-slate-400 my-1" />
-          <div className="w-3/4 h-0.5 bg-slate-300 relative">
-            <div className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-white border border-slate-300 rounded text-[10px] font-mono text-slate-500 shadow-2xs">
+          <div className="h-8 w-0.5 bg-gradient-to-b from-indigo-500 to-zinc-400 dark:to-zinc-600 my-1" />
+          <div className="w-3/4 h-0.5 bg-zinc-300 dark:bg-zinc-700 relative">
+            <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded text-[11px] font-mono text-zinc-600 dark:text-zinc-300 shadow-2xs whitespace-nowrap">
               SSH Reverse Tunnels (ssh -R)
             </div>
           </div>
@@ -209,202 +209,160 @@ export function VisualTopologyDiagram() {
 
         {/* 4 Bottom Satellite Nodes */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10">
-          {/* Node 1: Target Windows 11 VM */}
-          <div
-            onClick={() => setSelectedMachine('win11')}
-            className={clsx(
-              'p-3.5 rounded-xl border transition-all cursor-pointer bg-white shadow-2xs flex flex-col justify-between',
-              selectedMachine === 'win11'
-                ? 'border-emerald-600 ring-2 ring-emerald-500/20 shadow-sm'
-                : 'border-slate-200 hover:border-slate-400'
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5">
-                  <Shield size={16} className="text-emerald-600" />
-                  <span className="font-bold text-xs text-slate-900">Target Win11 VM</span>
+          {[
+            {
+              id: 'win11',
+              title: 'Target Win11 VM',
+              tag: 'Victim',
+              ip: '192.168.152.137:2222',
+              desc: 'Defender v4.18 (Active) + Sysmon v15 + Wazuh Agent 002',
+              foot: '➔ Reverse TCP Beacon 4444',
+              icon: Shield,
+              iconColor: 'text-emerald-600 dark:text-emerald-400',
+              activeBorder: 'border-emerald-600 dark:border-emerald-500 ring-2 ring-emerald-500/20',
+              tagCls: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+            },
+            {
+              id: 'wazuh',
+              title: 'Wazuh SIEM',
+              tag: 'SIEM/EDR',
+              ip: '192.168.152.134:9200',
+              desc: 'Wazuh Indexer + Rule Engine đối sánh MITRE ATT&CK',
+              foot: '← Syslog 1514 / REST API 9200',
+              icon: Network,
+              iconColor: 'text-blue-600 dark:text-blue-400',
+              activeBorder: 'border-blue-600 dark:border-blue-500 ring-2 ring-blue-500/20',
+              tagCls: 'bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+            },
+            {
+              id: 'kali',
+              title: 'Kali Linux C2',
+              tag: 'C2 Handler',
+              ip: '192.168.152.10:4444',
+              desc: 'Metasploit Multi/Handler + msfrpcd daemon port 55553',
+              foot: '← Inbound Meterpreter Beacon',
+              icon: Terminal,
+              iconColor: 'text-rose-600 dark:text-rose-400',
+              activeBorder: 'border-rose-600 dark:border-rose-500 ring-2 ring-rose-500/20',
+              tagCls: 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            },
+            {
+              id: 'host',
+              title: 'Host Workstation',
+              tag: 'Hypervisor',
+              ip: 'Localhost / 192.168.152.1',
+              desc: 'VMware Workstation Pro NAT Router + SSH Tunnel Forwarder',
+              foot: '➔ Dashboard UI :5173',
+              icon: Laptop,
+              iconColor: 'text-zinc-600 dark:text-zinc-300',
+              activeBorder: 'border-zinc-700 dark:border-zinc-400 ring-2 ring-zinc-500/20',
+              tagCls: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700',
+            },
+          ].map((node) => {
+            const IconComp = node.icon;
+            const isSelected = selectedMachine === node.id;
+            return (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => setSelectedMachine(node.id)}
+                aria-pressed={isSelected}
+                className={clsx(
+                  'p-3.5 rounded-xl border transition-all cursor-pointer bg-white dark:bg-zinc-900 shadow-2xs flex flex-col justify-between text-left',
+                  isSelected
+                    ? `${node.activeBorder} shadow-sm`
+                    : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <IconComp size={16} className={node.iconColor} aria-hidden="true" />
+                      <span className="font-bold text-xs text-zinc-950 dark:text-zinc-50">{node.title}</span>
+                    </div>
+                    <span className={clsx('text-[11px] px-1.5 py-0.5 rounded font-semibold border', node.tagCls)}>
+                      {node.tag}
+                    </span>
+                  </div>
+                  <div className="font-mono text-xs text-zinc-700 dark:text-zinc-300 font-semibold mb-1">
+                    {node.ip}
+                  </div>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-tight mb-2">
+                    {node.desc}
+                  </p>
                 </div>
-                <span className="text-[10px] px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-semibold border border-emerald-200">
-                  Victim
-                </span>
-              </div>
-              <div className="font-mono text-[11px] text-slate-600 font-semibold mb-1">
-                192.168.152.137:2222
-              </div>
-              <p className="text-[10px] text-slate-500 leading-tight mb-2">
-                Defender v4.18 (Active) + Sysmon v15 + Wazuh Agent 002
-              </p>
-            </div>
-            <div className="text-[10px] font-mono text-slate-400 bg-slate-50 p-1 rounded border border-slate-100">
-              ➔ Reverse TCP Beacon 4444
-            </div>
-          </div>
-
-          {/* Node 2: Wazuh Server */}
-          <div
-            onClick={() => setSelectedMachine('wazuh')}
-            className={clsx(
-              'p-3.5 rounded-xl border transition-all cursor-pointer bg-white shadow-2xs flex flex-col justify-between',
-              selectedMachine === 'wazuh'
-                ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-sm'
-                : 'border-slate-200 hover:border-slate-400'
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5">
-                  <Network size={16} className="text-blue-600" />
-                  <span className="font-bold text-xs text-slate-900">Wazuh SIEM</span>
+                <div className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950 p-1.5 rounded border border-zinc-200/70 dark:border-zinc-800">
+                  {node.foot}
                 </div>
-                <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded font-semibold border border-blue-200">
-                  SIEM/EDR
-                </span>
-              </div>
-              <div className="font-mono text-[11px] text-slate-600 font-semibold mb-1">
-                192.168.152.134:9200
-              </div>
-              <p className="text-[10px] text-slate-500 leading-tight mb-2">
-                Wazuh Indexer + Rule Engine đối sánh MITRE ATT&CK
-              </p>
-            </div>
-            <div className="text-[10px] font-mono text-slate-400 bg-slate-50 p-1 rounded border border-slate-100">
-              ← Syslog 1514 / REST API 9200
-            </div>
-          </div>
-
-          {/* Node 3: Kali Linux */}
-          <div
-            onClick={() => setSelectedMachine('kali')}
-            className={clsx(
-              'p-3.5 rounded-xl border transition-all cursor-pointer bg-white shadow-2xs flex flex-col justify-between',
-              selectedMachine === 'kali'
-                ? 'border-rose-600 ring-2 ring-rose-500/20 shadow-sm'
-                : 'border-slate-200 hover:border-slate-400'
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5">
-                  <Terminal size={16} className="text-rose-600" />
-                  <span className="font-bold text-xs text-slate-900">Kali Linux C2</span>
-                </div>
-                <span className="text-[10px] px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded font-semibold border border-rose-200">
-                  C2 Handler
-                </span>
-              </div>
-              <div className="font-mono text-[11px] text-slate-600 font-semibold mb-1">
-                192.168.152.10:4444
-              </div>
-              <p className="text-[10px] text-slate-500 leading-tight mb-2">
-                Metasploit Multi/Handler + msfrpcd daemon port 55553
-              </p>
-            </div>
-            <div className="text-[10px] font-mono text-slate-400 bg-slate-50 p-1 rounded border border-slate-100">
-              ← Inbound Meterpreter Beacon
-            </div>
-          </div>
-
-          {/* Node 4: Local Host Workstation */}
-          <div
-            onClick={() => setSelectedMachine('host')}
-            className={clsx(
-              'p-3.5 rounded-xl border transition-all cursor-pointer bg-white shadow-2xs flex flex-col justify-between',
-              selectedMachine === 'host'
-                ? 'border-slate-600 ring-2 ring-slate-500/20 shadow-sm'
-                : 'border-slate-200 hover:border-slate-400'
-            )}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5">
-                  <Laptop size={16} className="text-slate-600" />
-                  <span className="font-bold text-xs text-slate-900">Host Workstation</span>
-                </div>
-                <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-800 rounded font-semibold border border-slate-200">
-                  Hypervisor
-                </span>
-              </div>
-              <div className="font-mono text-[11px] text-slate-600 font-semibold mb-1">
-                Localhost / 192.168.152.1
-              </div>
-              <p className="text-[10px] text-slate-500 leading-tight mb-2">
-                VMware Workstation Pro NAT Router + SSH Tunnel Forwarder
-              </p>
-            </div>
-            <div className="text-[10px] font-mono text-slate-400 bg-slate-50 p-1 rounded border border-slate-100">
-              ➔ Dashboard UI :5173
-            </div>
-          </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Selected Node Detailed Specification Card */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
+      <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className={clsx('px-2.5 py-0.5 rounded text-xs font-bold border', current.badgeColor)}>
               {current.badge}
             </span>
-            <h4 className="text-xs font-bold text-slate-900">{current.name}</h4>
-            <span className="text-[11px] font-mono text-slate-400">({current.ip})</span>
+            <h4 className="text-xs font-bold text-zinc-950 dark:text-zinc-50">{current.name}</h4>
+            <span className="text-xs font-mono text-zinc-600 dark:text-zinc-400">({current.ip})</span>
           </div>
-          <span className="text-xs text-slate-500 font-medium">{current.role}</span>
+          <span className="text-xs text-zinc-600 dark:text-zinc-300 font-medium">{current.role}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          {/* Ports & Services */}
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
-            <div className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
-              Cổng Mạng & Dịch vụ (Ports)
+          <div className="bg-zinc-50 dark:bg-zinc-900 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 space-y-2">
+            <div className="font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider text-[11px]">
+              Cổng Mạng &amp; Dịch vụ (Ports)
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {current.ports.map((p) => (
-                <div key={p.port} className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="font-bold text-blue-700 bg-blue-50 px-1 rounded border border-blue-200">
+                <div key={p.port} className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800">
                     :{p.port}
                   </span>
-                  <span className="text-slate-600 truncate ml-2 font-sans">{p.name}</span>
+                  <span className="text-zinc-700 dark:text-zinc-300 truncate ml-2 font-sans">{p.name}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Traffic Connections */}
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
-            <div className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
+          <div className="bg-zinc-50 dark:bg-zinc-900 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 space-y-2">
+            <div className="font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider text-[11px]">
               Luồng Dữ liệu Liên kết (Traffic)
             </div>
             <div className="space-y-1.5">
               {current.connections.map((c, i) => (
-                <div key={i} className="text-[11px] flex items-start gap-1.5">
-                  <span className="text-slate-400 shrink-0 mt-0.5">
+                <div key={i} className="text-xs flex items-start gap-1.5">
+                  <span className="text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
                     {c.direction === 'out' ? '➔' : c.direction === 'in' ? '←' : '⇄'}
                   </span>
                   <div>
-                    <span className="font-semibold text-slate-800">{c.desc}</span>
-                    <span className="text-slate-400 block text-[10px] font-mono">({c.protocol})</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">{c.desc}</span>
+                    <span className="text-zinc-600 dark:text-zinc-400 block text-[11px] font-mono">({c.protocol})</span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Input & Output Description */}
-          <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
-            <div className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
-              Đầu vào & Đầu ra (Input / Output)
+          <div className="bg-zinc-50 dark:bg-zinc-900 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 space-y-2">
+            <div className="font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider text-[11px]">
+              Đầu vào &amp; Đầu ra (Input / Output)
             </div>
-            <div className="space-y-1.5 text-[11px] leading-tight">
+            <div className="space-y-1.5 text-xs leading-snug">
               <div>
-                <strong className="text-slate-700">Input:</strong>{' '}
-                <span className="text-slate-600">{current.io.input}</span>
+                <strong className="text-zinc-800 dark:text-zinc-200">Input:</strong>{' '}
+                <span className="text-zinc-700 dark:text-zinc-300">{current.io.input}</span>
               </div>
               <div>
-                <strong className="text-slate-700">Output:</strong>{' '}
-                <span className="text-slate-600">{current.io.output}</span>
+                <strong className="text-zinc-800 dark:text-zinc-200">Output:</strong>{' '}
+                <span className="text-zinc-700 dark:text-zinc-300">{current.io.output}</span>
               </div>
-              <div className="pt-1 border-t border-slate-200/60 text-[10px] font-mono text-slate-400">
+              <div className="pt-1.5 border-t border-zinc-200/70 dark:border-zinc-800 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
                 Tech: {current.techStack}
               </div>
             </div>

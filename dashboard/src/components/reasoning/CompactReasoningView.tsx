@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Sparkles, Sliders, ChevronDown, ChevronRight, CheckCircle2 } from 'lucide-react';
 import clsx from 'clsx';
+import { useReportModeStore } from '../../store/reportModeStore';
 import type { ReasoningEntry } from '../../types/reasoning';
 
 interface CompactReasoningViewProps {
@@ -83,7 +84,6 @@ function extractSummaryAndTrace(entry: ReasoningEntry): {
     entry.thought_process || (entry as any).thought || (entry as any).response_preview || ''
   ).trim();
 
-  // Check if <think>...</think> is embedded inside summary or trace
   const thinkRegex = /<think>([\s\S]*?)<\/think>/i;
   const summaryThinkMatch = rawSummary.match(thinkRegex);
 
@@ -100,7 +100,6 @@ function extractSummaryAndTrace(entry: ReasoningEntry): {
     summary = rawSummary.replace(/<\/?think>/gi, '').trim();
   }
 
-  // If summary is identical to trace, avoid duplicating them
   if (summary && trace && summary === trace) {
     if (summary.length > 260) {
       const firstLine = summary.split(/\n+/)[0] || summary.slice(0, 180);
@@ -110,7 +109,6 @@ function extractSummaryAndTrace(entry: ReasoningEntry): {
     }
   }
 
-  // If no summary but we have a long trace, create a short lead-in preview
   if (!summary && trace) {
     const firstSentence = trace.split(/(?<=[.!?])\s+|\n+/)[0] || trace;
     summary = firstSentence.length > 200 ? `${firstSentence.slice(0, 200).trim()}...` : firstSentence;
@@ -137,6 +135,7 @@ export function CompactReasoningView({
   entries,
   currentIteration,
 }: CompactReasoningViewProps) {
+  const isA4Mode = useReportModeStore((s) => s.isA4Mode);
   const currentEntries = useMemo(
     () => entries.filter((e) => e.iteration === currentIteration),
     [entries, currentIteration]
@@ -161,7 +160,7 @@ export function CompactReasoningView({
         return (
           <span
             key={pIdx}
-            className="font-mono text-[11px] font-semibold text-zinc-900 bg-zinc-100/90 px-1 py-0.2 rounded mx-0.5"
+            className="font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 rounded mx-0.5"
           >
             {part}
           </span>
@@ -213,12 +212,17 @@ export function CompactReasoningView({
   const maxCandidateScore = candidateScores.length > 0 ? Math.max(...candidateScores.map((c) => c.score), 1) : 1;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-white font-sans">
-      {/* Header cố định: Bộ chọn pha + trọng số UCB */}
-      <div className="h-9 px-3.5 border-b border-zinc-200/90 bg-zinc-50/70 flex items-center justify-between shrink-0 text-xs select-none">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-sans font-semibold text-zinc-700 mr-1.5">Nhật ký suy luận</span>
-          <span className="text-zinc-300 mr-1">|</span>
+    <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-[#111114] font-sans">
+      {/* Header cố định */}
+      <div
+        className={clsx(
+          'border-b border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs select-none',
+          isA4Mode ? 'px-3 py-1' : 'min-h-9 py-1.5 px-3.5'
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-sans font-semibold text-zinc-800 dark:text-zinc-200 mr-1">Nhật ký suy luận</span>
+          <span data-capture-hide="true" className="text-zinc-300 dark:text-zinc-700 mr-1" aria-hidden="true">|</span>
           {[
             { id: 'all', label: 'Tất cả' },
             { id: 'planning', label: 'Lập kế hoạch' },
@@ -227,12 +231,14 @@ export function CompactReasoningView({
             <button
               key={p.id}
               type="button"
-              onClick={() => setSelectedPhase(p.id as any)}
+              data-capture-hide="true"
+              onClick={() => setSelectedPhase(p.id as 'all' | 'planning' | 'tactic_selection')}
+              aria-pressed={selectedPhase === p.id}
               className={clsx(
-                'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer font-sans',
+                'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer font-sans',
                 selectedPhase === p.id
-                  ? 'bg-zinc-900 text-white font-medium'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60'
+                  ? 'bg-zinc-900 dark:bg-blue-600 text-white font-medium'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-zinc-800'
               )}
             >
               {p.label}
@@ -240,53 +246,67 @@ export function CompactReasoningView({
           ))}
         </div>
 
-        <div className="font-mono text-[10.5px] text-zinc-400 tabular-nums hidden sm:block">
+        <div className="font-mono text-xs text-zinc-600 dark:text-zinc-400 tabular-nums hidden sm:block">
           w<sub>llm</sub>=0.6 · w<sub>hist</sub>=0.4 · c=1.414
         </div>
       </div>
 
       {/* Xếp hạng ứng viên (UCB + LLM) */}
       {candidateScores.length > 0 && (
-        <div className="px-4 py-2.5 border-b border-zinc-200 bg-zinc-50/30 shrink-0 space-y-1.5">
-          <div className="text-[11px] font-sans text-zinc-500 uppercase tracking-wider font-medium flex items-center justify-between">
+        <div
+          className={clsx(
+            'border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/40 shrink-0',
+            isA4Mode ? 'px-3 py-1.5 space-y-1' : 'px-4 py-2.5 space-y-1.5'
+          )}
+        >
+          <div className="text-xs font-sans text-zinc-600 dark:text-zinc-400 uppercase tracking-wider font-medium flex items-center justify-between">
             <span>Xếp hạng kỹ thuật ứng viên (UCB1 + LLM)</span>
-            <span className="font-sans text-[10.5px] text-zinc-400">Điểm tổng hợp</span>
+            <span className="font-sans text-xs text-zinc-600 dark:text-zinc-400 normal-case">Điểm tổng hợp</span>
           </div>
-          <div className="space-y-1.5">
+          <div
+            className={clsx(
+              isA4Mode ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1' : 'space-y-1.5'
+            )}
+          >
             {candidateScores.map((c, idx) => {
               const isSelected = selectedTacticId ? c.label === selectedTacticId : idx === 0;
               const pct = Math.min(100, Math.max(0, (c.score / maxCandidateScore) * 100));
               return (
-                <div key={c.label} className="flex items-center gap-2 text-xs">
-                  <div className="w-36 shrink-0 flex items-center gap-1.5 min-w-0">
+                <div key={c.label} className="flex items-center gap-2 text-xs min-w-0">
+                  <div
+                    className={clsx(
+                      'shrink-0 flex items-center gap-1 min-w-0',
+                      isA4Mode ? 'w-[7.5rem]' : 'w-[9.5rem]'
+                    )}
+                  >
                     <span
                       className={clsx(
-                        'truncate font-mono text-[11px]',
-                        isSelected ? 'text-blue-700 font-semibold' : 'text-zinc-700 font-medium'
+                        'truncate font-mono text-xs',
+                        isSelected ? 'text-blue-700 dark:text-blue-400 font-semibold' : 'text-zinc-700 dark:text-zinc-300 font-medium'
                       )}
                       title={c.label}
                     >
                       {c.label}
                     </span>
                     {isSelected && (
-                      <span className="px-1 py-0.2 rounded text-[9.5px] font-sans font-medium bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-                        Chọn
+                      <span className="px-1 py-0.5 rounded text-xs font-sans font-medium bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">
+                        {isA4Mode ? '✓' : 'Chọn'}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex-1 h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                  <div className="flex-1 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden min-w-[2.5rem]">
                     <div
                       className={clsx(
                         'h-full rounded-full transition-all duration-300',
-                        isSelected ? 'bg-blue-600' : 'bg-zinc-300'
+                        isSelected ? 'bg-blue-600 dark:bg-blue-500' : 'bg-zinc-400 dark:bg-zinc-600'
                       )}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
 
-                  {(c.llmScore !== undefined || c.histScore !== undefined) && (
-                    <span className="hidden xl:inline font-mono text-[10px] text-zinc-400 tabular-nums shrink-0">
+                  {!isA4Mode && (c.llmScore !== undefined || c.histScore !== undefined) && (
+                    <span className="hidden xl:inline font-mono text-xs text-zinc-600 dark:text-zinc-400 tabular-nums shrink-0">
                       {c.llmScore !== undefined ? `LLM ${c.llmScore.toFixed(2)}` : ''}
                       {c.llmScore !== undefined && c.histScore !== undefined ? ' · ' : ''}
                       {c.histScore !== undefined ? `LS ${c.histScore.toFixed(2)}` : ''}
@@ -295,8 +315,8 @@ export function CompactReasoningView({
 
                   <span
                     className={clsx(
-                      'w-10 text-right font-mono text-[11px] tabular-nums shrink-0',
-                      isSelected ? 'text-blue-700 font-bold' : 'text-zinc-500 font-medium'
+                      'w-[2.75rem] text-right font-mono text-xs tabular-nums shrink-0',
+                      isSelected ? 'text-blue-700 dark:text-blue-400 font-bold' : 'text-zinc-700 dark:text-zinc-300 font-medium'
                     )}
                   >
                     {c.score.toFixed(2)}
@@ -308,11 +328,24 @@ export function CompactReasoningView({
         </div>
       )}
 
-      {/* Dòng thời gian suy luận (Kết luận trước, chuỗi <think> thu gọn) */}
-      <div className="flex-1 overflow-y-auto p-4 bg-white space-y-3.5 select-text">
+      {/* Dòng thời gian suy luận */}
+      <div
+        className={clsx(
+          'flex-1 bg-white dark:bg-[#111114] select-text',
+          isA4Mode ? 'overflow-visible p-3 space-y-2' : 'overflow-y-auto p-4 space-y-3.5'
+        )}
+      >
         {displayEntries.length === 0 ? (
-          <div className="py-16 text-center text-zinc-400 text-xs font-sans">
-            Chưa ghi nhận dữ liệu suy luận nào cho vòng này.
+          <div className="py-14 flex flex-col items-center justify-center text-center gap-2 text-zinc-600 dark:text-zinc-400 text-xs font-sans">
+            <div className="p-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+              <Sparkles size={16} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
+            </div>
+            <div className="font-medium text-zinc-800 dark:text-zinc-200">
+              Chưa ghi nhận dữ liệu suy luận nào cho vòng này
+            </div>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-xs">
+              Bấm &quot;Bắt đầu&quot; hoặc bật &quot;Nạp dữ liệu mẫu&quot; ở thanh bên để quan sát chuỗi lập luận DeepSeek-R1 &amp; UCB1.
+            </p>
           </div>
         ) : (
           displayEntries.map((entry, idx) => {
@@ -325,88 +358,85 @@ export function CompactReasoningView({
             const traceLineCount = hasExpandableTrace ? trace.split(/\n+/).filter(Boolean).length : 0;
 
             return (
-              <div key={entryKey} className="relative border-l-2 border-zinc-200 pl-3.5 ml-2 space-y-1.5">
-                {/* Timeline marker */}
+              <div key={entryKey} className="relative border-l-2 border-zinc-200 dark:border-zinc-800 pl-3.5 ml-2 space-y-1.5">
                 <span
+                  aria-hidden="true"
                   className={clsx(
-                    'absolute -left-[5px] top-1.5 h-2 w-2 rounded-full ring-2 ring-white',
-                    phaseMeta.isAi ? 'bg-blue-600' : 'bg-zinc-400'
+                    'absolute -left-[5px] top-1.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-[#111114]',
+                    phaseMeta.isAi ? 'bg-blue-600 dark:bg-blue-400' : 'bg-zinc-500 dark:bg-zinc-500'
                   )}
                 />
 
-                {/* Header step label */}
-                <div className="flex items-center gap-2 text-xs font-sans">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
                   {phaseMeta.isAi ? (
-                    <div className="inline-flex items-center gap-1.5 text-blue-700 font-semibold uppercase tracking-wider text-[11px]">
-                      <Sparkles size={13} className="text-blue-600 shrink-0" />
+                    <div className="inline-flex items-center gap-1.5 text-blue-700 dark:text-blue-400 font-semibold uppercase tracking-wider text-xs">
+                      <Sparkles size={13} className="text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
                       <span>{phaseMeta.label}</span>
                     </div>
                   ) : isStateUpdate ? (
-                    <span className="font-medium text-zinc-600 text-[11px] uppercase tracking-wider">
+                    <span className="font-medium text-zinc-700 dark:text-zinc-300 text-xs uppercase tracking-wider">
                       {phaseMeta.label}
                     </span>
                   ) : (
-                    <div className="inline-flex items-center gap-1.5 font-medium text-zinc-700 text-[11px] uppercase tracking-wider">
-                      <Sliders size={12} className="text-zinc-500 shrink-0" />
+                    <div className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300 text-xs uppercase tracking-wider">
+                      <Sliders size={12} className="text-zinc-600 dark:text-zinc-400 shrink-0" aria-hidden="true" />
                       <span>{phaseMeta.label}</span>
                     </div>
                   )}
 
                   {entry.ucb_result?.selected_tactic && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-blue-50 text-blue-700 border border-blue-200">
-                      <CheckCircle2 size={10} className="shrink-0" />
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-mono font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      <CheckCircle2 size={11} className="shrink-0" aria-hidden="true" />
                       <span>{entry.ucb_result.selected_tactic}</span>
                       {typeof entry.ucb_result.ucb_score === 'number' && (
-                        <span className="text-blue-500">({entry.ucb_result.ucb_score.toFixed(2)})</span>
+                        <span className="text-blue-700 dark:text-blue-400">({entry.ucb_result.ucb_score.toFixed(2)})</span>
                       )}
                     </span>
                   )}
 
                   {entry.timestamp && (
-                    <span className="text-zinc-400 text-[10px] font-mono tabular-nums ml-auto shrink-0">
+                    <span className="text-zinc-600 dark:text-zinc-400 text-xs font-mono tabular-nums ml-auto shrink-0">
                       {formatEventTime(entry.timestamp)}
                     </span>
                   )}
                 </div>
 
-                {/* Root cause highlight if provided */}
                 {rootCause && (
-                  <div className="text-[11.5px] px-2.5 py-1.5 rounded bg-amber-50/70 border border-amber-200/80 text-amber-950 leading-snug">
-                    <span className="font-semibold text-amber-800 mr-1">Nguyên nhân gốc:</span>
+                  <div className="text-xs px-2.5 py-1.5 rounded bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-900/70 text-amber-950 dark:text-amber-100 leading-snug">
+                    <span className="font-semibold text-amber-900 dark:text-amber-300 mr-1">Nguyên nhân gốc:</span>
                     {renderFormattedText(rootCause)}
                   </div>
                 )}
 
-                {/* Concise Summary / Decision always shown first */}
                 {summary && (
-                  <div className="text-xs leading-relaxed font-sans text-zinc-800 whitespace-pre-wrap">
+                  <div className="text-xs leading-relaxed font-sans text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">
                     {renderFormattedText(summary)}
                   </div>
                 )}
 
-                {/* Collapsible DeepSeek-R1 <think> trace */}
                 {hasExpandableTrace && (
                   <div className="pt-0.5">
                     <button
                       type="button"
                       onClick={() => toggleTrace(entryKey)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer select-none"
+                      aria-expanded={isTraceExpanded}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer select-none"
                     >
                       {isTraceExpanded ? (
-                        <ChevronDown size={13} className="text-zinc-400" />
+                        <ChevronDown size={13} aria-hidden="true" />
                       ) : (
-                        <ChevronRight size={13} className="text-zinc-400" />
+                        <ChevronRight size={13} aria-hidden="true" />
                       )}
                       <span>
                         {isTraceExpanded ? 'Thu gọn chuỗi suy luận' : 'Xem chi tiết chuỗi suy luận (<think>)'}
                       </span>
-                      <span className="text-[10px] font-mono text-zinc-400">
+                      <span className="text-xs font-mono text-zinc-600 dark:text-zinc-400">
                         ({traceLineCount} dòng)
                       </span>
                     </button>
 
                     {isTraceExpanded && (
-                      <div className="mt-1.5 rounded-md p-3 text-[11.5px] leading-relaxed font-sans whitespace-pre-wrap bg-zinc-50 border border-zinc-200/80 text-zinc-700 border-l-2 border-l-blue-400">
+                      <div className="mt-1.5 rounded-md p-3 text-xs leading-relaxed font-sans whitespace-pre-wrap bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 border-l-2 border-l-blue-500">
                         {renderFormattedText(trace)}
                       </div>
                     )}

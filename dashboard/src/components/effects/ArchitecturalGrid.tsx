@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useThemeStore } from '../../store/themeStore';
 
 interface ArchitecturalGridProps {
   className?: string;
@@ -56,12 +57,54 @@ function interp(a: number, b: number, level: number): number {
 
 export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const theme = useThemeStore((s) => s.theme);
 
   useEffect(() => {
+    const isDark = theme === 'dark';
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const palette = isDark
+      ? {
+          minorGrid: 'rgba(148, 163, 184, 0.08)',
+          majorGrid: 'rgba(148, 163, 184, 0.14)',
+          crosshair: 'rgba(148, 163, 184, 0.30)',
+          peakGlow0: 'rgba(59, 130, 246, 0.08)',
+          peakGlow1: 'rgba(59, 130, 246, 0.03)',
+          peakGlow2: 'rgba(59, 130, 246, 0)',
+          contourAccent: 'rgba(59, 130, 246, 0.42)',
+          contourSlate: 'rgba(148, 163, 184, 0.20)',
+          contourBase: 'rgba(148, 163, 184, 0.11)',
+          summitRing: 'rgba(59, 130, 246, 0.38)',
+          summitDot: 'rgba(59, 130, 246, 0.7)',
+          summitCross: 'rgba(148, 163, 184, 0.30)',
+          traceAccentRgb: '59, 130, 246',
+          traceBaseRgb: '226, 232, 240',
+          trailFillRgb: '59, 130, 246',
+          trailStrokeRgb: '148, 163, 184',
+          cursorTick: 'rgba(59, 130, 246, 0.55)',
+        }
+      : {
+          minorGrid: 'rgba(15, 23, 42, 0.075)',
+          majorGrid: 'rgba(15, 23, 42, 0.125)',
+          crosshair: 'rgba(15, 23, 42, 0.32)',
+          peakGlow0: 'rgba(37, 99, 235, 0.055)',
+          peakGlow1: 'rgba(37, 99, 235, 0.022)',
+          peakGlow2: 'rgba(37, 99, 235, 0)',
+          contourAccent: 'rgba(37, 99, 235, 0.34)',
+          contourSlate: 'rgba(15, 23, 42, 0.24)',
+          contourBase: 'rgba(15, 23, 42, 0.13)',
+          summitRing: 'rgba(37, 99, 235, 0.3)',
+          summitDot: 'rgba(37, 99, 235, 0.58)',
+          summitCross: 'rgba(15, 23, 42, 0.25)',
+          traceAccentRgb: '37, 99, 235',
+          traceBaseRgb: '15, 23, 42',
+          trailFillRgb: '37, 99, 235',
+          trailStrokeRgb: '15, 23, 42',
+          cursorTick: 'rgba(37, 99, 235, 0.45)',
+        };
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -148,7 +191,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         ctx.moveTo(0, sy);
         ctx.lineTo(width, sy);
       }
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.075)';
+      ctx.strokeStyle = palette.minorGrid;
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -166,7 +209,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         ctx.moveTo(0, sy);
         ctx.lineTo(width, sy);
       }
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.125)';
+      ctx.strokeStyle = palette.majorGrid;
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -185,7 +228,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
           ctx.lineTo(sx, sy + arm);
         }
       }
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
+      ctx.strokeStyle = palette.crosshair;
       ctx.lineWidth = 1;
       ctx.stroke();
     };
@@ -205,9 +248,9 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         const pc = peakCoords[i];
         const rad = pc.sigma * 1.45;
         const grad = ctx.createRadialGradient(pc.x, pc.y, 0, pc.x, pc.y, rad);
-        grad.addColorStop(0, 'rgba(37, 99, 235, 0.055)');
-        grad.addColorStop(0.55, 'rgba(37, 99, 235, 0.022)');
-        grad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+        grad.addColorStop(0, palette.peakGlow0);
+        grad.addColorStop(0.55, palette.peakGlow1);
+        grad.addColorStop(1, palette.peakGlow2);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(pc.x, pc.y, rad, 0, Math.PI * 2);
@@ -347,13 +390,13 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
 
         if (isAccentIndex) {
           ctx.lineWidth = 1.35;
-          ctx.strokeStyle = 'rgba(37, 99, 235, 0.34)';
+          ctx.strokeStyle = palette.contourAccent;
         } else if (isSlateIndex) {
           ctx.lineWidth = 1.35;
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+          ctx.strokeStyle = palette.contourSlate;
         } else {
           ctx.lineWidth = 1.0;
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.13)';
+          ctx.strokeStyle = palette.contourBase;
         }
         ctx.stroke();
       }
@@ -364,13 +407,13 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
 
         ctx.beginPath();
         ctx.arc(pc.x, pc.y, 11, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(37, 99, 235, 0.3)';
+        ctx.strokeStyle = palette.summitRing;
         ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(pc.x, pc.y, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(37, 99, 235, 0.58)';
+        ctx.fillStyle = palette.summitDot;
         ctx.fill();
 
         const inner = 13;
@@ -384,7 +427,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         ctx.lineTo(pc.x, pc.y - inner);
         ctx.moveTo(pc.x, pc.y + inner);
         ctx.lineTo(pc.x, pc.y + outer);
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.strokeStyle = palette.summitCross;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -511,7 +554,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
 
         const peak = tr.accent ? 0.42 : 0.28;
         const headAlpha = tr.accent ? 0.68 : 0.45;
-        const rgb = tr.accent ? '37, 99, 235' : '15, 23, 42';
+        const rgb = tr.accent ? palette.traceAccentRgb : palette.traceBaseRgb;
 
         if (tr.axis === 'x') {
           const sy = Math.floor(originY + tr.lineIndex * CELL) + 0.5;
@@ -593,10 +636,10 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         }
         const x = Math.floor(originX + cell.col * CELL);
         const y = Math.floor(originY + cell.row * CELL);
-        ctx.fillStyle = `rgba(37, 99, 235, ${0.055 * cell.intensity})`;
+        ctx.fillStyle = `rgba(${palette.trailFillRgb}, ${0.06 * cell.intensity})`;
         ctx.fillRect(x + 1, y + 1, CELL - 1, CELL - 1);
 
-        ctx.strokeStyle = `rgba(15, 23, 42, ${0.18 * cell.intensity})`;
+        ctx.strokeStyle = `rgba(${palette.trailStrokeRgb}, ${0.18 * cell.intensity})`;
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, CELL, CELL);
       }
@@ -612,7 +655,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
         ctx.lineTo(nx + tickArm, ny);
         ctx.moveTo(nx, ny - tickArm);
         ctx.lineTo(nx, ny + tickArm);
-        ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+        ctx.strokeStyle = palette.cursorTick;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -628,7 +671,7 @@ export function ArchitecturalGrid({ className = '' }: ArchitecturalGridProps) {
       window.removeEventListener('blur', handleMouseLeave);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [theme]);
 
   return (
     <canvas

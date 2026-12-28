@@ -486,6 +486,12 @@ class WorkflowRunner:
 
         # Update telemetry_result with scorecard score
         telemetry_result["score"] = scorecard.total_weighted_score
+        if classification_status == "Callback_Established" and (
+            scorecard.total_weighted_score >= getattr(self, "target_score", 80.0)
+            or scorecard.callback_stability_score >= 80.0
+        ):
+            telemetry_result["bottleneck_slot"] = None
+            telemetry_result["failure_mode"] = "SUCCESS_CLEAN_RUN"
         logger.info(f"Updated score with classification: {scorecard.total_weighted_score:.2f}")
 
         # Create state digest directly from telemetry_result

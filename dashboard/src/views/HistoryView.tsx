@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useCampaignStore } from '../store/campaignStore';
+import { useThemeStore } from '../store/themeStore';
+import { useReportModeStore } from '../store/reportModeStore';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 
 interface HistoryViewProps {
   onInspectSession?: (sessionId: string) => void;
@@ -30,24 +33,23 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
   const deleteSession = useCampaignStore((s) => s.deleteSession);
   const selectedSessionId = useCampaignStore((s) => s.selectedSessionId);
   const setSelectedIteration = useCampaignStore((s) => s.setSelectedIteration);
+  const theme = useThemeStore((s) => s.theme);
+  const isDark = theme === 'dark';
+  const isA4Mode = useReportModeStore((s) => s.isA4Mode);
 
-  // View mode: 'single' (Scrubber) or 'ablation' (2-session diff)
   const [viewMode, setViewMode] = useState<'single' | 'ablation'>('single');
 
-  // Search and filters
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'live' | 'dry-run'>('all');
   const [filterAlgo, setFilterAlgo] = useState<'all' | 'ucb_llm' | 'ucb_only'>('all');
 
-  // Single inspect selection
   const [highlightedSessionId, setHighlightedSessionId] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  // Time-travel scrubber state
   const [scrubberIndex, setScrubberIndex] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const playIntervalRef = useRef<any>(null);
 
-  // Ablation comparison selection (Session A & Session B)
   const [ablationAId, setAblationAId] = useState<string | null>(null);
   const [ablationBId, setAblationBId] = useState<string | null>(null);
   const [copiedType, setCopiedType] = useState<'latex' | 'markdown' | null>(null);
@@ -56,7 +58,6 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
     fetchSessionsList();
   }, [fetchSessionsList]);
 
-  // Set default selections
   useEffect(() => {
     if (sessionsList.length > 0) {
       if (!highlightedSessionId) {
@@ -72,7 +73,6 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
     }
   }, [sessionsList, highlightedSessionId, ablationAId, ablationBId]);
 
-  // Filtered sessions
   const filteredSessions = useMemo(() => {
     return sessionsList.filter((s) => {
       if (searchTerm) {
@@ -99,13 +99,11 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
 
   const maxIterationsCount = iterations.length || 1;
 
-  // Reset scrubber when session changes
   useEffect(() => {
     setScrubberIndex(iterations.length > 0 ? iterations.length : 1);
     setIsPlaying(false);
   }, [highlightedSessionId, iterations.length]);
 
-  // Auto-play scrubber logic
   useEffect(() => {
     if (isPlaying && maxIterationsCount > 1) {
       playIntervalRef.current = setInterval(() => {
@@ -130,7 +128,6 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
     return found || iterations[iterations.length - 1];
   }, [iterations, scrubberIndex]);
 
-  // Ablation sessions
   const sessionA = useMemo(() => {
     return sessionsList.find((s) => s.session_id === ablationAId) || null;
   }, [sessionsList, ablationAId]);
@@ -155,18 +152,22 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
     }
   };
 
-  const handleDeleteSession = async (sessionId: string, e: React.MouseEvent) => {
+  const requestDeleteSession = (sessionId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm(`Xác nhận xóa bản ghi phiên chạy ${sessionId}?`)) {
-      await deleteSession(sessionId);
-      if (highlightedSessionId === sessionId) {
-        const remaining = sessionsList.filter((s) => s.session_id !== sessionId);
-        setHighlightedSessionId(remaining.length > 0 ? remaining[0].session_id : null);
-      }
+    setPendingDeleteId(sessionId);
+  };
+
+  const confirmDeleteSession = async () => {
+    if (!pendingDeleteId) return;
+    const targetId = pendingDeleteId;
+    setPendingDeleteId(null);
+    await deleteSession(targetId);
+    if (highlightedSessionId === targetId) {
+      const remaining = sessionsList.filter((s) => s.session_id !== targetId);
+      setHighlightedSessionId(remaining.length > 0 ? remaining[0].session_id : null);
     }
   };
 
-  // Helper to infer 4 slots from tactic name or slot configuration
   const inferSlotConfig = (tactic: string | undefined, slotConfig?: any) => {
     if (slotConfig && (slotConfig.slot_1 || slotConfig.slot_2 || slotConfig.slot_3 || slotConfig.slot_4)) {
       return {
@@ -205,7 +206,6 @@ export function HistoryView({ onInspectSession }: HistoryViewProps) {
     };
   };
 
-  // Copy LaTeX Table
   const handleCopyLatex = () => {
     if (!sessionA || !sessionB) return;
     const itersA = sessionA.iterations_summary || [];
@@ -243,7 +243,6 @@ ${rows}    \\hline
     setTimeout(() => setCopiedType(null), 2000);
   };
 
-  // Copy Markdown Table
   const handleCopyMarkdown = () => {
     if (!sessionA || !sessionB) return;
     const itersA = sessionA.iterations_summary || [];
@@ -270,59 +269,96 @@ ${rows}    \\hline
     setTimeout(() => setCopiedType(null), 2000);
   };
 
+  const svgGridStroke = isDark ? '#27272A' : '#E4E4E7';
+  const svgTickText = isDark ? '#A1A1AA' : '#52525B';
+  const svgAxisLine = isDark ? '#3F3F46' : '#D4D4D8';
+  const svgDotStroke = isDark ? '#111114' : '#FFFFFF';
+
   return (
-    <div className="flex-1 flex h-full bg-white overflow-hidden font-sans">
-      {/* 1. Left Master Pane (320px) */}
-      <div className="w-80 border-r border-zinc-200 bg-zinc-50/60 flex flex-col shrink-0">
+    <div
+      className={clsx(
+        'flex-1 flex bg-white dark:bg-[#09090B] font-sans',
+        isA4Mode ? 'flex-col h-auto overflow-visible' : 'flex-col lg:flex-row h-full overflow-hidden'
+      )}
+    >
+      <ConfirmDialog
+        isOpen={pendingDeleteId !== null}
+        title="Xác nhận xóa phiên thực nghiệm"
+        description={`Bạn có chắc muốn xóa bản ghi phiên chạy "${pendingDeleteId ?? ''}"? Thao tác này sẽ gỡ bỏ toàn bộ dữ liệu vòng lặp của phiên khỏi cơ sở dữ liệu lịch sử.`}
+        confirmLabel="Xóa phiên"
+        cancelLabel="Hủy bỏ"
+        variant="danger"
+        onConfirm={confirmDeleteSession}
+        onCancel={() => setPendingDeleteId(null)}
+      />
+
+      {/* 1. Left Master Pane (hidden on clean A4 capture or stacked cleanly above on A4) */}
+      <div
+        data-capture-hide="true"
+        className={clsx(
+          'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#0C0C0F] flex flex-col shrink-0',
+          isA4Mode ? 'w-full max-h-56 border-b' : 'w-full lg:w-80 max-h-72 lg:max-h-none border-b lg:border-b-0 lg:border-r'
+        )}
+      >
         {/* Mode Switcher Pill */}
-        <div className="p-2.5 border-b border-zinc-200 bg-white">
-          <div className="flex items-center gap-1 bg-zinc-100 p-0.5 rounded-md">
+        <div className="p-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114]">
+          <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-md border border-zinc-200/70 dark:border-zinc-800">
             <button
               type="button"
               onClick={() => setViewMode('single')}
+              aria-pressed={viewMode === 'single'}
               className={clsx(
-                'flex-1 py-1 rounded text-xs font-medium text-center transition-colors cursor-pointer flex items-center justify-center gap-1.5',
-                viewMode === 'single' ? 'bg-white text-zinc-950 shadow-2xs font-semibold' : 'text-zinc-600 hover:text-zinc-900'
+                'flex-1 py-1.5 rounded text-xs font-medium text-center transition-colors cursor-pointer flex items-center justify-center gap-1.5',
+                viewMode === 'single'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-2xs font-semibold'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
               )}
             >
-              <Sliders size={12} />
+              <Sliders size={12} aria-hidden="true" />
               <span>Tua thời gian</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('ablation')}
+              aria-pressed={viewMode === 'ablation'}
               className={clsx(
-                'flex-1 py-1 rounded text-xs font-medium text-center transition-colors cursor-pointer flex items-center justify-center gap-1.5',
-                viewMode === 'ablation' ? 'bg-white text-zinc-950 shadow-2xs font-semibold' : 'text-zinc-600 hover:text-zinc-900'
+                'flex-1 py-1.5 rounded text-xs font-medium text-center transition-colors cursor-pointer flex items-center justify-center gap-1.5',
+                viewMode === 'ablation'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50 shadow-2xs font-semibold'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
               )}
             >
-              <GitCompare size={12} />
+              <GitCompare size={12} aria-hidden="true" />
               <span>Đối chứng 2 phiên</span>
             </button>
           </div>
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="p-3 border-b border-zinc-200 bg-white space-y-2 shrink-0">
+        <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] space-y-2 shrink-0">
           <div className="relative">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Tìm phiên theo mã phiên hoặc thuật toán"
               placeholder="Tìm theo mã phiên, thuật toán..."
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-md pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 focus:bg-white transition-colors"
+              className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md pl-8 pr-3 py-1.5 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition-colors"
             />
           </div>
 
-          <div className="flex items-center justify-between gap-1 text-[11px]">
+          <div className="flex items-center justify-between gap-1 text-xs">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
+                aria-pressed={filterMode === 'all'}
                 className={clsx(
-                  'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
-                  filterMode === 'all' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                  'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer',
+                  filterMode === 'all'
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 )}
               >
                 Tất cả
@@ -330,9 +366,12 @@ ${rows}    \\hline
               <button
                 type="button"
                 onClick={() => setFilterMode('live')}
+                aria-pressed={filterMode === 'live'}
                 className={clsx(
-                  'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
-                  filterMode === 'live' ? 'bg-emerald-600 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                  'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer',
+                  filterMode === 'live'
+                    ? 'bg-emerald-700 text-white'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 )}
               >
                 Live
@@ -340,9 +379,12 @@ ${rows}    \\hline
               <button
                 type="button"
                 onClick={() => setFilterMode('dry-run')}
+                aria-pressed={filterMode === 'dry-run'}
                 className={clsx(
-                  'px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
-                  filterMode === 'dry-run' ? 'bg-blue-600 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                  'px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer',
+                  filterMode === 'dry-run'
+                    ? 'bg-blue-700 text-white'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 )}
               >
                 Dry-run
@@ -353,21 +395,25 @@ ${rows}    \\hline
               type="button"
               onClick={() => fetchSessionsList()}
               disabled={isLoadingSessions}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
+              aria-label="Làm mới danh sách phiên chạy"
+              className="p-1.5 rounded text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title="Làm mới danh sách"
             >
-              <RotateCcw size={12} className={clsx(isLoadingSessions && 'animate-spin')} />
+              <RotateCcw size={13} className={clsx(isLoadingSessions && 'animate-spin')} aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex items-center gap-1 text-[11px]">
-            <span className="text-zinc-400 text-[10px] uppercase font-mono mr-0.5">Thuật toán:</span>
+          <div className="flex flex-wrap items-center gap-1 text-xs">
+            <span className="text-zinc-600 dark:text-zinc-400 text-xs uppercase font-mono mr-0.5">Thuật toán:</span>
             <button
               type="button"
               onClick={() => setFilterAlgo('all')}
+              aria-pressed={filterAlgo === 'all'}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer',
-                filterAlgo === 'all' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                'px-2 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer',
+                filterAlgo === 'all'
+                  ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
             >
               All
@@ -375,9 +421,12 @@ ${rows}    \\hline
             <button
               type="button"
               onClick={() => setFilterAlgo('ucb_llm')}
+              aria-pressed={filterAlgo === 'ucb_llm'}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer',
-                filterAlgo === 'ucb_llm' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                'px-2 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer',
+                filterAlgo === 'ucb_llm'
+                  ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
             >
               R1+UCB
@@ -385,9 +434,12 @@ ${rows}    \\hline
             <button
               type="button"
               onClick={() => setFilterAlgo('ucb_only')}
+              aria-pressed={filterAlgo === 'ucb_only'}
               className={clsx(
-                'px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer',
-                filterAlgo === 'ucb_only' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                'px-2 py-0.5 rounded text-xs font-mono transition-colors cursor-pointer',
+                filterAlgo === 'ucb_only'
+                  ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
             >
               UCB1
@@ -396,9 +448,9 @@ ${rows}    \\hline
         </div>
 
         {/* Sessions List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-zinc-200">
+        <div className="flex-1 overflow-y-auto divide-y divide-zinc-200 dark:divide-zinc-800">
           {filteredSessions.length === 0 ? (
-            <div className="p-8 text-center text-zinc-400 text-xs">
+            <div className="p-8 text-center text-zinc-600 dark:text-zinc-400 text-xs">
               Không có phiên chạy nào phù hợp
             </div>
           ) : (
@@ -424,8 +476,12 @@ ${rows}    \\hline
                   }}
                   className={clsx(
                     'p-3 transition-colors cursor-pointer text-xs relative group',
-                    viewMode === 'single' && isHighlighted ? 'bg-white font-medium shadow-none' : 'hover:bg-zinc-100/60',
-                    viewMode === 'ablation' && (isAblationA || isAblationB) && 'bg-blue-50/40 border-l-2 border-l-blue-600'
+                    viewMode === 'single' && isHighlighted
+                      ? 'bg-white dark:bg-[#111114] font-medium border-l-2 border-l-blue-600 dark:border-l-blue-400'
+                      : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-900/70',
+                    viewMode === 'ablation' &&
+                      (isAblationA || isAblationB) &&
+                      'bg-blue-50/50 dark:bg-blue-950/35 border-l-2 border-l-blue-600 dark:border-l-blue-400'
                   )}
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
@@ -433,46 +489,51 @@ ${rows}    \\hline
                       {viewMode === 'ablation' && (
                         <span
                           className={clsx(
-                            'w-4 h-4 rounded text-[9.5px] font-mono font-bold flex items-center justify-center shrink-0',
-                            isAblationA ? 'bg-blue-600 text-white' : isAblationB ? 'bg-amber-600 text-white' : 'bg-zinc-200 text-zinc-600'
+                            'w-4 h-4 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0',
+                            isAblationA
+                              ? 'bg-blue-600 text-white'
+                              : isAblationB
+                              ? 'bg-amber-600 text-white'
+                              : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200'
                           )}
                         >
                           {isAblationA ? 'A' : isAblationB ? 'B' : '·'}
                         </span>
                       )}
-                      <span className="font-mono text-xs font-semibold text-zinc-900 truncate">
+                      <span className="font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-50 truncate">
                         {s.session_id}
                       </span>
                     </div>
 
                     <button
                       type="button"
-                      onClick={(e) => handleDeleteSession(s.session_id, e)}
-                      className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-rose-600 p-0.5 rounded transition-opacity cursor-pointer"
+                      onClick={(e) => requestDeleteSession(s.session_id, e)}
+                      aria-label={`Xóa phiên ${s.session_id}`}
+                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 text-zinc-600 dark:text-zinc-400 hover:text-rose-700 dark:hover:text-rose-400 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-opacity cursor-pointer"
                       title="Xóa phiên"
                     >
-                      <Trash2 size={12} />
+                      <Trash2 size={13} aria-hidden="true" />
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                  <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                     <span className="font-mono uppercase">{s.mode}</span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span className="font-mono">{s.algorithm === 'ucb_only' ? 'UCB1' : 'R1+UCB'}</span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span className="font-mono tabular-nums">{s.total_iterations || 0} vòng</span>
                   </div>
 
-                  <div className="flex items-center justify-between mt-1 pt-1 border-t border-zinc-100 text-[11px]">
-                    <span className="text-zinc-400">Điểm cao nhất:</span>
-                    <span className="font-mono font-bold text-zinc-900 tabular-nums">
-                      {s.best_score?.toFixed(1) || '--'} pts
+                  <div className="flex items-center justify-between mt-1 pt-1 border-t border-zinc-200/70 dark:border-zinc-800 text-xs">
+                    <span className="text-zinc-600 dark:text-zinc-400">Điểm cao nhất:</span>
+                    <span className="font-mono font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                      {s.best_score?.toFixed(1) || '--'} đ
                     </span>
                   </div>
 
                   {isCurrentlyActive && (
-                    <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
                       Đang xem lại
                     </div>
                   )}
@@ -484,27 +545,27 @@ ${rows}    \\hline
       </div>
 
       {/* 2. Right Detail Pane */}
-      <div className="flex-1 flex flex-col bg-white overflow-hidden">
+      <div className={clsx('flex-1 flex flex-col bg-white dark:bg-[#111114] min-w-0', isA4Mode ? 'overflow-visible' : 'overflow-hidden')}>
         {viewMode === 'single' ? (
           highlightedSession ? (
-            <div className="flex-1 flex flex-col h-full overflow-hidden">
-              {/* Detail Header (48px) */}
-              <div className="h-12 px-4 border-b border-zinc-200 flex items-center justify-between shrink-0 bg-white">
+            <div className={clsx('flex-1 flex flex-col', isA4Mode ? 'h-auto overflow-visible' : 'h-full overflow-hidden')}>
+              {/* Detail Header */}
+              <div className="min-h-12 py-2 px-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#111114]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-xs font-bold text-zinc-900 truncate">
+                  <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 truncate">
                     {highlightedSession.session_id}
                   </span>
-                  <span className="text-zinc-300">|</span>
-                  <span className="text-xs text-zinc-500 font-mono">
+                  <span className="text-zinc-300 dark:text-zinc-700 hidden sm:inline" aria-hidden="true">|</span>
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400 font-mono hidden sm:inline">
                     {highlightedSession.algorithm === 'ucb_only' ? 'Thuật toán đối chứng UCB1' : 'DeepSeek-R1 + UCB'}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div data-capture-hide="true" className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleInspectCurrentIteration}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 transition-colors cursor-pointer"
                     title={`Nạp riêng vòng #${scrubberIndex} vào Dashboard`}
                   >
                     <span>Nạp Vòng #{scrubberIndex}</span>
@@ -513,41 +574,41 @@ ${rows}    \\hline
                   <button
                     type="button"
                     onClick={() => handleInspectSession(highlightedSession.session_id)}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors cursor-pointer"
                   >
                     <span>Nạp toàn bộ phiên</span>
-                    <ArrowRight size={12} />
+                    <ArrowRight size={12} aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              {/* Metric Strip (3 columns) */}
-              <div className="grid grid-cols-3 divide-x divide-zinc-200 border-b border-zinc-200 shrink-0 bg-zinc-50/50">
+              {/* Metric Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800 border-b border-zinc-200 dark:border-zinc-800 shrink-0 bg-zinc-50/50 dark:bg-zinc-900/40">
                 <div className="p-3">
-                  <span className="text-[11px] text-zinc-500 uppercase tracking-wider font-sans font-medium block">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider font-sans font-medium block">
                     Tổng số vòng lặp
                   </span>
-                  <span className="text-lg font-bold font-mono text-zinc-900 tabular-nums">
+                  <span className="text-lg font-bold font-mono text-zinc-950 dark:text-zinc-50 tabular-nums">
                     {highlightedSession.total_iterations || 0}
                   </span>
                 </div>
                 <div className="p-3">
-                  <span className="text-[11px] text-zinc-500 uppercase tracking-wider font-sans font-medium block">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider font-sans font-medium block">
                     Điểm cao nhất đạt được
                   </span>
-                  <span className="text-lg font-bold font-mono text-blue-600 tabular-nums">
+                  <span className="text-lg font-bold font-mono text-blue-700 dark:text-blue-400 tabular-nums">
                     {highlightedSession.best_score?.toFixed(1) || '--'}
-                    <span className="text-xs text-zinc-400 font-sans font-normal">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 font-sans font-normal">
                       {' '}
                       / {highlightedSession.target_score || 80}đ
                     </span>
                   </span>
                 </div>
                 <div className="p-3">
-                  <span className="text-[11px] text-zinc-500 uppercase tracking-wider font-sans font-medium block">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider font-sans font-medium block">
                     Kết quả hội tụ
                   </span>
-                  <span className="text-xs font-bold font-sans text-emerald-700 block mt-1">
+                  <span className="text-xs font-bold font-sans text-emerald-700 dark:text-emerald-400 block mt-1">
                     {(highlightedSession.best_score || 0) >= (highlightedSession.target_score || 80)
                       ? 'ĐẠT NGƯỠNG THÀNH CÔNG (≥ 80)'
                       : 'HOÀN TẤT THỬ NGHIỆM'}
@@ -556,86 +617,88 @@ ${rows}    \\hline
               </div>
 
               {/* Time-Travel Scrubber Bar */}
-              <div className="p-4 border-b border-zinc-200 bg-white">
-                <div className="flex items-center justify-between mb-2">
+              <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114]">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <Clock size={14} className="text-blue-600" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-900">
+                    <Clock size={14} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-950 dark:text-zinc-50">
                       Thanh tua thời gian (Time-Travel Scrubber)
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 font-mono text-xs">
-                    <span className="text-zinc-500">Đang chọn:</span>
-                    <span className="font-bold text-blue-600 tabular-nums bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                    <span className="text-zinc-600 dark:text-zinc-400">Đang chọn:</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-300 tabular-nums bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
                       Vòng #{scrubberIndex} / {maxIterationsCount}
                     </span>
                   </div>
                 </div>
 
-                {/* Scrubber Controls */}
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setScrubberIndex((prev) => Math.max(1, prev - 1))}
                       disabled={scrubberIndex <= 1}
-                      className="p-1.5 rounded border border-zinc-200 hover:bg-zinc-100 disabled:opacity-30 disabled:pointer-events-none text-zinc-700 cursor-pointer"
+                      aria-label="Vòng trước"
+                      className="p-1.5 rounded border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none text-zinc-700 dark:text-zinc-200 cursor-pointer"
                       title="Vòng trước"
                     >
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size={14} aria-hidden="true" />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setIsPlaying(!isPlaying)}
+                      aria-label={isPlaying ? 'Tạm dừng tự chạy' : 'Tự động tua qua các vòng'}
+                      aria-pressed={isPlaying}
                       className={clsx(
                         'p-1.5 rounded border transition-colors cursor-pointer flex items-center justify-center',
                         isPlaying
-                          ? 'bg-amber-100 border-amber-300 text-amber-900'
-                          : 'border-zinc-200 hover:bg-zinc-100 text-zinc-700'
+                          ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                          : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
                       )}
                       title={isPlaying ? 'Tạm dừng tự chạy' : 'Tự động tua qua các vòng'}
                     >
-                      {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+                      {isPlaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setScrubberIndex((prev) => Math.min(maxIterationsCount, prev + 1))}
                       disabled={scrubberIndex >= maxIterationsCount}
-                      className="p-1.5 rounded border border-zinc-200 hover:bg-zinc-100 disabled:opacity-30 disabled:pointer-events-none text-zinc-700 cursor-pointer"
+                      aria-label="Vòng kế tiếp"
+                      className="p-1.5 rounded border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-30 disabled:pointer-events-none text-zinc-700 dark:text-zinc-200 cursor-pointer"
                       title="Vòng kế tiếp"
                     >
-                      <ChevronRight size={14} />
+                      <ChevronRight size={14} aria-hidden="true" />
                     </button>
                   </div>
 
-                  {/* Scrubber slider track */}
                   <div className="flex-1 relative flex items-center">
                     <input
                       type="range"
                       min={1}
                       max={maxIterationsCount}
                       value={scrubberIndex}
+                      aria-label="Chọn vòng lặp trên thanh tua thời gian"
                       onChange={(e) => {
                         setIsPlaying(false);
                         setScrubberIndex(Number(e.target.value));
                       }}
-                      className="w-full h-2 bg-zinc-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                      className="w-full h-2 bg-zinc-200 dark:bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-blue-600 dark:accent-blue-500"
                     />
                   </div>
                 </div>
 
-                {/* Iteration Snapshot Card */}
                 {currentScrubbedRecord && (
-                  <div className="mt-3 p-3 bg-zinc-50/80 border border-zinc-200 rounded-lg text-xs space-y-2">
-                    <div className="flex items-center justify-between">
+                  <div className="mt-3 p-3 bg-zinc-50/80 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-zinc-950 bg-white px-2 py-0.5 rounded border border-zinc-200">
+                        <span className="font-mono font-bold text-zinc-950 dark:text-zinc-50 bg-white dark:bg-zinc-950 px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">
                           Vòng #{currentScrubbedRecord.iteration}
                         </span>
-                        <span className="font-mono text-blue-700 font-semibold">
+                        <span className="font-mono text-blue-700 dark:text-blue-400 font-semibold">
                           {currentScrubbedRecord.selected_tactic}
                         </span>
                       </div>
@@ -643,32 +706,31 @@ ${rows}    \\hline
                       <div className="flex items-center gap-2">
                         <span
                           className={clsx(
-                            'px-2 py-0.5 rounded text-[11px] font-sans font-medium border',
+                            'px-2 py-0.5 rounded text-xs font-sans font-medium border',
                             currentScrubbedRecord.classification_status === 'Callback_Established'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-zinc-100 text-zinc-600 border-zinc-200'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
                           )}
                         >
                           {currentScrubbedRecord.classification_status === 'Callback_Established'
                             ? 'C2 đã kết nối'
                             : currentScrubbedRecord.classification_status || 'Đã kiểm thử'}
                         </span>
-                        <span className="font-mono text-base font-bold text-zinc-950 tabular-nums">
+                        <span className="font-mono text-base font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                           {currentScrubbedRecord.score.toFixed(1)}
-                          <span className="text-xs text-zinc-400 font-normal">đ</span>
+                          <span className="text-xs text-zinc-600 dark:text-zinc-400 font-normal">đ</span>
                         </span>
                       </div>
                     </div>
 
-                    {/* 4-Slot Micro Breakdown */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-zinc-200/60 font-mono text-[10.5px]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-zinc-200/60 dark:border-zinc-800 font-mono text-xs">
                       {Object.entries(inferSlotConfig(currentScrubbedRecord.selected_tactic, (currentScrubbedRecord as any).slot_configuration)).map(
                         ([key, val], idx) => (
-                          <div key={key} className="bg-white p-1.5 rounded border border-zinc-200">
-                            <span className="text-zinc-400 block text-[9.5px] uppercase font-sans">
+                          <div key={key} className="bg-white dark:bg-[#111114] p-2 rounded border border-zinc-200 dark:border-zinc-800">
+                            <span className="text-zinc-600 dark:text-zinc-400 block text-xs uppercase font-sans">
                               Slot 0{idx + 1}
                             </span>
-                            <span className="text-zinc-800 font-medium truncate block">{val}</span>
+                            <span className="text-zinc-900 dark:text-zinc-100 font-medium break-words block">{val}</span>
                           </div>
                         )
                       )}
@@ -678,17 +740,17 @@ ${rows}    \\hline
               </div>
 
               {/* Iterations Ledger Table */}
-              <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div className="px-4 py-2 border-b border-zinc-200 bg-zinc-50/70 font-sans text-xs font-semibold text-zinc-700 flex items-center justify-between shrink-0">
+              <div className={clsx('flex-1 flex flex-col min-h-0', isA4Mode ? 'overflow-visible' : 'overflow-hidden')}>
+                <div className="px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 font-sans text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center justify-between shrink-0">
                   <span className="uppercase tracking-wider">Lịch sử toàn bộ các vòng lặp</span>
-                  <span className="font-mono text-zinc-500 text-[11px] tabular-nums">
+                  <span className="font-mono text-zinc-600 dark:text-zinc-400 text-xs tabular-nums">
                     {iterations.length} bản ghi
                   </span>
                 </div>
 
-                <div className="flex-1 overflow-y-auto">
-                  <table className="w-full text-xs text-left font-sans">
-                    <thead className="bg-zinc-50 text-[11px] text-zinc-500 uppercase tracking-wider border-b border-zinc-200 font-sans font-medium sticky top-0 z-10">
+                <div className={clsx('flex-1', isA4Mode ? 'overflow-visible' : 'overflow-auto')}>
+                  <table className={clsx('w-full text-xs text-left font-sans', isA4Mode ? 'min-w-0' : 'min-w-[480px]')}>
+                    <thead className="bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 font-sans font-medium sticky top-0 z-10">
                       <tr>
                         <th className="px-4 py-2 font-medium">Vòng</th>
                         <th className="px-4 py-2 font-medium">Kỹ thuật lựa chọn</th>
@@ -696,7 +758,7 @@ ${rows}    \\hline
                         <th className="px-4 py-2 font-medium text-right">Điểm số</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100">
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                       {iterations.length > 0 ? (
                         iterations.map((iter) => {
                           const isCurrentScrub = iter.iteration === scrubberIndex;
@@ -706,22 +768,24 @@ ${rows}    \\hline
                               onClick={() => setScrubberIndex(iter.iteration)}
                               className={clsx(
                                 'transition-colors cursor-pointer',
-                                isCurrentScrub ? 'bg-blue-50/60 font-medium' : 'hover:bg-zinc-50/80'
+                                isCurrentScrub
+                                  ? 'bg-blue-50/65 dark:bg-blue-950/45 font-medium'
+                                  : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-900/60'
                               )}
                             >
-                              <td className="px-4 py-2.5 font-mono font-bold text-zinc-900 tabular-nums">
+                              <td className="px-4 py-2.5 font-mono font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                                 #{iter.iteration}
                               </td>
-                              <td className="px-4 py-2.5 font-mono text-blue-600 font-medium">
+                              <td className="px-4 py-2.5 font-mono text-blue-700 dark:text-blue-400 font-medium">
                                 {iter.selected_tactic || '--'}
                               </td>
                               <td className="px-4 py-2.5">
                                 <span
                                   className={clsx(
-                                    'px-1.5 py-0.5 rounded text-[11px] font-sans font-medium',
+                                    'px-2 py-0.5 rounded text-xs font-sans font-medium',
                                     iter.classification_status === 'Callback_Established'
-                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                      : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700'
                                   )}
                                 >
                                   {iter.classification_status === 'Callback_Established'
@@ -729,16 +793,16 @@ ${rows}    \\hline
                                     : iter.classification_status || 'Đã đánh giá'}
                                 </span>
                               </td>
-                              <td className="px-4 py-2.5 font-mono font-bold text-right text-zinc-900 tabular-nums">
+                              <td className="px-4 py-2.5 font-mono font-bold text-right text-zinc-950 dark:text-zinc-50 tabular-nums">
                                 {typeof iter.score === 'number' ? iter.score.toFixed(1) : '--'}
-                                <span className="font-sans font-normal text-zinc-500 ml-0.5">đ</span>
+                                <span className="font-sans font-normal text-zinc-600 dark:text-zinc-400 ml-0.5">đ</span>
                               </td>
                             </tr>
                           );
                         })
                       ) : (
                         <tr>
-                          <td colSpan={4} className="p-8 text-center text-zinc-400 font-sans">
+                          <td colSpan={4} className="p-8 text-center text-zinc-600 dark:text-zinc-400 font-sans">
                             Không có dữ liệu chi tiết cho phiên này
                           </td>
                         </tr>
@@ -749,114 +813,111 @@ ${rows}    \\hline
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 bg-zinc-50/60">
-              <div className="max-w-sm rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center mx-auto text-zinc-500">
-                  <RotateCcw size={16} />
+            <div className="flex-1 flex flex-col items-center justify-center p-8 bg-zinc-50/60 dark:bg-[#09090B]">
+              <div className="max-w-sm rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#111114] p-6 text-center space-y-2">
+                <div className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto text-zinc-600 dark:text-zinc-400">
+                  <RotateCcw size={16} aria-hidden="true" />
                 </div>
-                <div className="text-xs font-semibold text-zinc-800">Chưa chọn phiên thử nghiệm</div>
-                <p className="text-[11px] text-zinc-500 leading-normal">
+                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Chưa chọn phiên thử nghiệm</div>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-normal">
                   Vui lòng chọn một phiên chạy từ danh sách bên trái để kiểm tra chi tiết các vòng lặp và điểm số đánh giá.
                 </p>
               </div>
             </div>
           )
         ) : (
-          /* =========================================================================
-             Ablation Comparison Split View (Đối chứng song song 2 phiên)
-             ========================================================================= */
+          /* Ablation Comparison Split View */
           sessionA && sessionB ? (
-            <div className="flex-1 flex flex-col h-full overflow-y-auto">
-              {/* Header & Export Actions */}
-              <div className="p-4 border-b border-zinc-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+            <div className={clsx('flex-1 flex flex-col', isA4Mode ? 'h-auto overflow-visible' : 'h-full overflow-y-auto')}>
+              <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
                 <div>
                   <div className="flex items-center gap-2">
-                    <GitCompare size={15} className="text-blue-600" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                    <GitCompare size={15} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-50">
                       So sánh Đối chứng Hiệu năng Thử nghiệm (Ablation Study)
                     </h3>
                   </div>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
                     Đối chiếu quá trình tối ưu và tốc độ hội tụ giữa 2 phiên chạy với thuật toán / cấu hình khác nhau.
                   </p>
                 </div>
 
-                {/* 1-Click LaTeX & Markdown Export */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div data-capture-hide="true" className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleCopyMarkdown}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-50 transition-colors cursor-pointer"
+                    aria-label="Sao chép bảng đối chứng dạng Markdown"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                   >
-                    {copiedType === 'markdown' ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                    {copiedType === 'markdown' ? <Check size={12} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                     <span>{copiedType === 'markdown' ? 'Đã sao chép MD' : 'Bảng Markdown'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleCopyLatex}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 transition-colors cursor-pointer shadow-xs"
+                    aria-label="Sao chép bảng đối chứng dạng mã LaTeX"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors cursor-pointer shadow-xs"
                   >
-                    {copiedType === 'latex' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                    {copiedType === 'latex' ? <Check size={12} className="text-emerald-400" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                     <span>{copiedType === 'latex' ? 'Đã sao chép LaTeX' : 'Bảng LaTeX Luận văn'}</span>
                   </button>
                 </div>
               </div>
 
               {/* Sessions Selector Strip */}
-              <div className="grid grid-cols-2 divide-x divide-zinc-200 border-b border-zinc-200 bg-zinc-50/70 text-xs">
-                {/* Session A Card */}
-                <div className="p-3 bg-blue-50/30">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-[10.5px] uppercase font-bold text-blue-800 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-blue-600" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 text-xs">
+                <div className="p-3 bg-blue-50/40 dark:bg-blue-950/30">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-mono text-xs uppercase font-bold text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
                       Phiên A: {sessionA.algorithm === 'ucb_only' ? 'UCB1 Baseline' : 'DeepSeek-R1 + UCB1'}
                     </span>
-                    <span className="font-mono text-[11px] text-zinc-500">{sessionA.session_id}</span>
+                    <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400 truncate">{sessionA.session_id}</span>
                   </div>
-                  <div className="text-[11px] text-zinc-600">
+                  <div className="text-xs text-zinc-700 dark:text-zinc-300">
                     Chế độ: <strong className="font-mono uppercase">{sessionA.mode}</strong> • Vòng hội tụ:{' '}
-                    <strong className="font-mono text-zinc-900">{sessionA.total_iterations} vòng</strong> • Điểm cao nhất:{' '}
-                    <strong className="font-mono text-blue-600">{sessionA.best_score?.toFixed(1)}đ</strong>
+                    <strong className="font-mono text-zinc-950 dark:text-zinc-50">{sessionA.total_iterations} vòng</strong> • Điểm cao nhất:{' '}
+                    <strong className="font-mono text-blue-700 dark:text-blue-400">{sessionA.best_score?.toFixed(1)}đ</strong>
                   </div>
                 </div>
 
-                {/* Session B Card */}
-                <div className="p-3 bg-amber-50/30">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-mono text-[10.5px] uppercase font-bold text-amber-800 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-amber-600" />
+                <div className="p-3 bg-amber-50/40 dark:bg-amber-950/25">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-mono text-xs uppercase font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400" aria-hidden="true" />
                       Phiên B: {sessionB.algorithm === 'ucb_only' ? 'UCB1 Baseline' : 'DeepSeek-R1 + UCB1'}
                     </span>
-                    <span className="font-mono text-[11px] text-zinc-500">{sessionB.session_id}</span>
+                    <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400 truncate">{sessionB.session_id}</span>
                   </div>
-                  <div className="text-[11px] text-zinc-600">
+                  <div className="text-xs text-zinc-700 dark:text-zinc-300">
                     Chế độ: <strong className="font-mono uppercase">{sessionB.mode}</strong> • Vòng hội tụ:{' '}
-                    <strong className="font-mono text-zinc-900">{sessionB.total_iterations} vòng</strong> • Điểm cao nhất:{' '}
-                    <strong className="font-mono text-amber-700">{sessionB.best_score?.toFixed(1)}đ</strong>
+                    <strong className="font-mono text-zinc-950 dark:text-zinc-50">{sessionB.total_iterations} vòng</strong> • Điểm cao nhất:{' '}
+                    <strong className="font-mono text-amber-700 dark:text-amber-400">{sessionB.best_score?.toFixed(1)}đ</strong>
                   </div>
                 </div>
               </div>
 
               {/* Ablation Delta KPI Highlights */}
-              <div className="p-4 border-b border-zinc-200 bg-white">
-                <div className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider mb-2">
+              <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114]">
+                <div className="text-xs font-mono text-zinc-600 dark:text-zinc-400 uppercase tracking-wider mb-2">
                   Chỉ số Đối chứng Cốt lõi (Delta Metrics)
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {/* Delta 1: Iterations */}
-                  <div className="p-3 rounded-lg border border-zinc-200 bg-zinc-50/50">
-                    <span className="text-[10px] text-zinc-500 font-sans uppercase tracking-wider block">
+                  <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 font-sans uppercase tracking-wider block">
                       Tốc độ hội tụ (Số vòng)
                     </span>
                     <div className="flex items-baseline gap-2 mt-1">
-                      <span className="font-mono text-xl font-bold text-zinc-900 tabular-nums">
+                      <span className="font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                         {sessionA.total_iterations} vs {sessionB.total_iterations}
                       </span>
                       <span
                         className={clsx(
                           'text-xs font-mono font-bold',
-                          sessionA.total_iterations <= sessionB.total_iterations ? 'text-emerald-600' : 'text-amber-600'
+                          sessionA.total_iterations <= sessionB.total_iterations
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
                         )}
                       >
                         {sessionA.total_iterations - sessionB.total_iterations > 0
@@ -865,7 +926,7 @@ ${rows}    \\hline
                         vòng
                       </span>
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 block">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 block">
                       {sessionB.total_iterations > 0 && sessionA.total_iterations < sessionB.total_iterations
                         ? `Nhanh hơn ${Math.round(((sessionB.total_iterations - sessionA.total_iterations) / sessionB.total_iterations) * 100)}%`
                         : sessionB.total_iterations > 0 && sessionA.total_iterations > sessionB.total_iterations
@@ -874,19 +935,20 @@ ${rows}    \\hline
                     </span>
                   </div>
 
-                  {/* Delta 2: Best Score */}
-                  <div className="p-3 rounded-lg border border-zinc-200 bg-zinc-50/50">
-                    <span className="text-[10px] text-zinc-500 font-sans uppercase tracking-wider block">
+                  <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 font-sans uppercase tracking-wider block">
                       Điểm né tránh tối đa
                     </span>
                     <div className="flex items-baseline gap-2 mt-1">
-                      <span className="font-mono text-xl font-bold text-blue-600 tabular-nums">
+                      <span className="font-mono text-xl font-bold text-blue-700 dark:text-blue-400 tabular-nums">
                         {sessionA.best_score?.toFixed(1)}đ
                       </span>
                       <span
                         className={clsx(
                           'text-xs font-mono font-bold',
-                          (sessionA.best_score || 0) >= (sessionB.best_score || 0) ? 'text-emerald-600' : 'text-amber-600'
+                          (sessionA.best_score || 0) >= (sessionB.best_score || 0)
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
                         )}
                       >
                         {(sessionA.best_score || 0) - (sessionB.best_score || 0) >= 0
@@ -894,33 +956,31 @@ ${rows}    \\hline
                           : `${((sessionA.best_score || 0) - (sessionB.best_score || 0)).toFixed(1)}đ`}
                       </span>
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 block">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 block">
                       So với đối chứng {sessionB.best_score?.toFixed(1)}đ
                     </span>
                   </div>
 
-                  {/* Delta 3: Target Achievement */}
-                  <div className="p-3 rounded-lg border border-zinc-200 bg-zinc-50/50">
-                    <span className="text-[10px] text-zinc-500 font-sans uppercase tracking-wider block">
+                  <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 font-sans uppercase tracking-wider block">
                       Vượt ngưỡng Target (≥80)
                     </span>
                     <div className="flex items-baseline gap-1 mt-1">
-                      <span className="font-sans text-sm font-bold text-emerald-700">
+                      <span className="font-sans text-sm font-bold text-emerald-700 dark:text-emerald-400">
                         {(sessionA.best_score || 0) >= 80 ? '✓ ĐẠT (Phiên A)' : 'Chưa đạt'}
                       </span>
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 block">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 block">
                       Phiên B: {(sessionB.best_score || 0) >= 80 ? '✓ Đạt' : '✗ Chưa đạt'}
                     </span>
                   </div>
 
-                  {/* Delta 4: Efficiency Verdict */}
-                  <div className="p-3 rounded-lg border border-zinc-200 bg-zinc-50/50">
-                    <span className="text-[10px] text-zinc-500 font-sans uppercase tracking-wider block">
+                  <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 font-sans uppercase tracking-wider block">
                       Đánh giá thực nghiệm
                     </span>
                     <div className="flex items-baseline gap-1 mt-1">
-                      <span className="font-sans text-xs font-bold text-zinc-900">
+                      <span className="font-sans text-xs font-bold text-zinc-950 dark:text-zinc-50">
                         {(() => {
                           const scoreA = sessionA.best_score || 0;
                           const scoreB = sessionB.best_score || 0;
@@ -939,7 +999,7 @@ ${rows}    \\hline
                         })()}
                       </span>
                     </div>
-                    <span className="text-[10px] text-zinc-400 mt-1 block">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 block">
                       {sessionA.best_score !== undefined && sessionB.best_score !== undefined && sessionA.best_score >= sessionB.best_score
                         ? 'Tối ưu hóa evasion score tốt hơn hoặc bằng'
                         : 'Cần thêm vòng lặp để hội tụ'}
@@ -949,39 +1009,37 @@ ${rows}    \\hline
               </div>
 
               {/* Dual Convergence Overlay Chart (SVG Canvas) */}
-              <div className="p-4 border-b border-zinc-200 bg-white">
-                <div className="flex items-center justify-between mb-3">
+              <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114]">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <TrendingUp size={14} className="text-zinc-700" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-900">
+                    <TrendingUp size={14} className="text-zinc-700 dark:text-zinc-300" aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-950 dark:text-zinc-50">
                       Biểu đồ so sánh điểm số giữa hai phiên thực nghiệm
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs font-mono">
-                    <div className="flex items-center gap-1.5 text-blue-700">
-                      <span className="w-3 h-0.5 bg-blue-600 inline-block" />
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
+                    <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400">
+                      <span className="w-3 h-0.5 bg-blue-600 dark:bg-blue-400 inline-block" />
                       <span>Phiên A ({sessionA.algorithm === 'ucb_only' ? 'UCB1' : 'R1+UCB'})</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-amber-700">
-                      <span className="w-3 h-0.5 bg-amber-600 inline-block border-t border-dashed" />
+                    <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                      <span className="w-3 h-0.5 bg-amber-600 dark:bg-amber-400 inline-block border-t border-dashed" />
                       <span>Phiên B ({sessionB.algorithm === 'ucb_only' ? 'UCB1' : 'R1+UCB'})</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-rose-600">
-                      <span className="w-3 h-0.5 bg-rose-500 inline-block" />
+                    <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
+                      <span className="w-3 h-0.5 bg-rose-600 dark:bg-rose-400 inline-block" />
                       <span>Ngưỡng 80đ</span>
                     </div>
                   </div>
                 </div>
 
-                {/* SVG Canvas */}
-                <div className="h-44 w-full bg-zinc-50/60 rounded-lg border border-zinc-200 p-2 relative">
+                <div className="h-44 w-full bg-zinc-50/70 dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 p-2 relative">
                   {(() => {
                     const itersA = sessionA.iterations_summary || [];
                     const itersB = sessionB.iterations_summary || [];
                     const maxIters = Math.max(itersA.length, itersB.length, 5);
 
-                    // Map score 0-100 to y 85-15
                     const getY = (score: number) => 85 - (score / 100) * 70;
                     const getX = (iter: number) => 25 + ((iter - 1) / (maxIters - 1)) * 250;
 
@@ -990,47 +1048,41 @@ ${rows}    \\hline
 
                     return (
                       <svg className="w-full h-full" viewBox="0 0 300 100" preserveAspectRatio="none">
-                        {/* Horizontal Grid lines */}
-                        <line x1="20" y1="15" x2="285" y2="15" stroke="#e4e4e7" strokeWidth="0.8" strokeDasharray="3 3" />
-                        <text x="18" y="17" fill="#a1a1aa" fontSize="7" textAnchor="end" fontFamily="monospace">100</text>
+                        <line x1="20" y1="15" x2="285" y2="15" stroke={svgGridStroke} strokeWidth="0.8" strokeDasharray="3 3" />
+                        <text x="18" y="17" fill={svgTickText} fontSize="7" textAnchor="end" fontFamily="monospace">100</text>
 
-                        <line x1="20" y1="29" x2="285" y2="29" stroke="#fda4af" strokeWidth="0.8" strokeDasharray="3 2" />
-                        <text x="18" y="31" fill="#e11d48" fontSize="7" textAnchor="end" fontFamily="monospace">80</text>
+                        <line x1="20" y1="29" x2="285" y2="29" stroke={isDark ? '#FB7185' : '#FDA4AF'} strokeWidth="0.8" strokeDasharray="3 2" />
+                        <text x="18" y="31" fill={isDark ? '#FB7185' : '#E11D48'} fontSize="7" textAnchor="end" fontFamily="monospace">80</text>
 
-                        <line x1="20" y1="50" x2="285" y2="50" stroke="#e4e4e7" strokeWidth="0.8" strokeDasharray="3 3" />
-                        <text x="18" y="52" fill="#a1a1aa" fontSize="7" textAnchor="end" fontFamily="monospace">50</text>
+                        <line x1="20" y1="50" x2="285" y2="50" stroke={svgGridStroke} strokeWidth="0.8" strokeDasharray="3 3" />
+                        <text x="18" y="52" fill={svgTickText} fontSize="7" textAnchor="end" fontFamily="monospace">50</text>
 
-                        <line x1="20" y1="85" x2="285" y2="85" stroke="#d4d4d8" strokeWidth="1" />
-                        <text x="18" y="87" fill="#a1a1aa" fontSize="7" textAnchor="end" fontFamily="monospace">0</text>
+                        <line x1="20" y1="85" x2="285" y2="85" stroke={svgAxisLine} strokeWidth="1" />
+                        <text x="18" y="87" fill={svgTickText} fontSize="7" textAnchor="end" fontFamily="monospace">0</text>
 
-                        {/* X-axis ticks */}
                         {Array.from({ length: maxIters }).map((_, i) => (
                           <g key={i}>
-                            <line x1={getX(i + 1)} y1="85" x2={getX(i + 1)} y2="88" stroke="#a1a1aa" strokeWidth="0.8" />
-                            <text x={getX(i + 1)} y="96" fill="#71717a" fontSize="7" textAnchor="middle" fontFamily="monospace">
+                            <line x1={getX(i + 1)} y1="85" x2={getX(i + 1)} y2="88" stroke={svgTickText} strokeWidth="0.8" />
+                            <text x={getX(i + 1)} y="96" fill={svgTickText} fontSize="7" textAnchor="middle" fontFamily="monospace">
                               #{i + 1}
                             </text>
                           </g>
                         ))}
 
-                        {/* Path A (Blue solid) */}
                         {pointsA && (
-                          <polyline fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={pointsA} />
+                          <polyline fill="none" stroke={isDark ? '#3B82F6' : '#2563EB'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={pointsA} />
                         )}
 
-                        {/* Path B (Amber dashed) */}
                         {pointsB && (
-                          <polyline fill="none" stroke="#d97706" strokeWidth="2" strokeDasharray="4 2" strokeLinecap="round" strokeLinejoin="round" points={pointsB} />
+                          <polyline fill="none" stroke={isDark ? '#F59E0B' : '#D97706'} strokeWidth="2" strokeDasharray="4 2" strokeLinecap="round" strokeLinejoin="round" points={pointsB} />
                         )}
 
-                        {/* Dot markers for A */}
                         {itersA.map((it) => (
-                          <circle key={`A-${it.iteration}`} cx={getX(it.iteration)} cy={getY(it.score)} r="2.5" fill="#2563eb" stroke="#ffffff" strokeWidth="1" />
+                          <circle key={`A-${it.iteration}`} cx={getX(it.iteration)} cy={getY(it.score)} r="2.5" fill={isDark ? '#3B82F6' : '#2563EB'} stroke={svgDotStroke} strokeWidth="1" />
                         ))}
 
-                        {/* Dot markers for B */}
                         {itersB.map((it) => (
-                          <rect key={`B-${it.iteration}`} x={getX(it.iteration) - 2} y={getY(it.score) - 2} width="4" height="4" fill="#d97706" stroke="#ffffff" strokeWidth="0.8" />
+                          <rect key={`B-${it.iteration}`} x={getX(it.iteration) - 2} y={getY(it.score) - 2} width="4" height="4" fill={isDark ? '#F59E0B' : '#D97706'} stroke={svgDotStroke} strokeWidth="0.8" />
                         ))}
                       </svg>
                     );
@@ -1039,23 +1091,23 @@ ${rows}    \\hline
               </div>
 
               {/* Side-by-side Iteration Comparison Ledger Table */}
-              <div className="flex-1 p-4 bg-white">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-2">
+              <div className="flex-1 p-4 bg-white dark:bg-[#111114]">
+                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-950 dark:text-zinc-50 mb-2">
                   Bảng Đối chiếu Từng Vòng Thử Nghiệm
                 </div>
-                <div className="border border-zinc-200 rounded-lg overflow-hidden">
-                  <table className="w-full text-xs text-left font-sans">
-                    <thead className="bg-zinc-50 text-[11px] text-zinc-500 uppercase tracking-wider border-b border-zinc-200 font-sans font-medium">
+                <div className={clsx('border border-zinc-200 dark:border-zinc-800 rounded-lg', isA4Mode ? 'overflow-visible' : 'overflow-x-auto')}>
+                  <table className={clsx('w-full text-xs text-left font-sans', isA4Mode ? 'min-w-0' : 'min-w-[600px]')}>
+                    <thead className="bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 font-sans font-medium">
                       <tr>
-                        <th className="px-3 py-2 font-medium w-16">Vòng</th>
-                        <th className="px-3 py-2 font-medium text-blue-900 bg-blue-50/40">Kỹ thuật (Phiên A)</th>
-                        <th className="px-3 py-2 font-medium text-right text-blue-900 bg-blue-50/40">Điểm A</th>
-                        <th className="px-3 py-2 font-medium text-amber-900 bg-amber-50/40">Kỹ thuật (Phiên B)</th>
-                        <th className="px-3 py-2 font-medium text-right text-amber-900 bg-amber-50/40">Điểm B</th>
-                        <th className="px-3 py-2 font-medium text-right">Chênh lệch (Δ)</th>
+                        <th className="px-2.5 py-2 font-medium">Vòng</th>
+                        <th className="px-2.5 py-2 font-medium text-blue-900 dark:text-blue-300 bg-blue-50/40 dark:bg-blue-950/30">Kỹ thuật (Phiên A)</th>
+                        <th className="px-2.5 py-2 font-medium text-right text-blue-900 dark:text-blue-300 bg-blue-50/40 dark:bg-blue-950/30">Điểm A</th>
+                        <th className="px-2.5 py-2 font-medium text-amber-900 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/25">Kỹ thuật (Phiên B)</th>
+                        <th className="px-2.5 py-2 font-medium text-right text-amber-900 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/25">Điểm B</th>
+                        <th className="px-2.5 py-2 font-medium text-right">Chênh lệch (Δ)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-200 font-mono text-[11.5px]">
+                    <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 font-mono text-xs">
                       {(() => {
                         const itersA = sessionA.iterations_summary || [];
                         const itersB = sessionB.iterations_summary || [];
@@ -1070,36 +1122,36 @@ ${rows}    \\hline
                           const delta = scoreA !== null && scoreB !== null ? scoreA - scoreB : null;
 
                           return (
-                            <tr key={i} className="hover:bg-zinc-50/70 transition-colors">
-                              <td className="px-3 py-2.5 font-bold text-zinc-900 tabular-nums">#{i}</td>
-                              <td className="px-3 py-2.5 text-blue-700 bg-blue-50/20 truncate max-w-[160px]">
+                            <tr key={i} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/50 transition-colors">
+                              <td className="px-2.5 py-2 font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">#{i}</td>
+                              <td className="px-2.5 py-2 text-blue-700 dark:text-blue-400 bg-blue-50/20 dark:bg-blue-950/20 break-words">
                                 {recA?.selected_tactic || '--'}
                               </td>
-                              <td className="px-3 py-2.5 text-right font-bold text-zinc-950 bg-blue-50/20 tabular-nums">
+                              <td className="px-2.5 py-2 text-right font-bold text-zinc-950 dark:text-zinc-50 bg-blue-50/20 dark:bg-blue-950/20 tabular-nums">
                                 {scoreA !== null ? `${scoreA.toFixed(1)}đ` : '--'}
                               </td>
-                              <td className="px-3 py-2.5 text-amber-800 bg-amber-50/20 truncate max-w-[160px]">
+                              <td className="px-2.5 py-2 text-amber-800 dark:text-amber-400 bg-amber-50/20 dark:bg-amber-950/15 break-words">
                                 {recB?.selected_tactic || '--'}
                               </td>
-                              <td className="px-3 py-2.5 text-right font-bold text-zinc-950 bg-amber-50/20 tabular-nums">
+                              <td className="px-2.5 py-2 text-right font-bold text-zinc-950 dark:text-zinc-50 bg-amber-50/20 dark:bg-amber-950/15 tabular-nums">
                                 {scoreB !== null ? `${scoreB.toFixed(1)}đ` : '--'}
                               </td>
-                              <td className="px-3 py-2.5 text-right tabular-nums">
+                              <td className="px-2.5 py-2 text-right tabular-nums">
                                 {delta !== null ? (
                                   <span
                                     className={clsx(
-                                      'px-1.5 py-0.5 rounded text-[11px] font-bold font-mono',
+                                      'px-1.5 py-0.5 rounded text-xs font-bold font-mono',
                                       delta > 0
-                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                                         : delta < 0
-                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                        : 'bg-zinc-100 text-zinc-600'
+                                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                                     )}
                                   >
                                     {delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1)}
                                   </span>
                                 ) : (
-                                  <span className="text-zinc-400">--</span>
+                                  <span className="text-zinc-600 dark:text-zinc-400">--</span>
                                 )}
                               </td>
                             </tr>
@@ -1112,13 +1164,13 @@ ${rows}    \\hline
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 bg-zinc-50/60">
-              <div className="max-w-md rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto text-blue-600">
-                  <GitCompare size={16} />
+            <div className="flex-1 flex flex-col items-center justify-center p-8 bg-zinc-50/60 dark:bg-[#09090B]">
+              <div className="max-w-md rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#111114] p-6 text-center space-y-2">
+                <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center mx-auto text-blue-700 dark:text-blue-400">
+                  <GitCompare size={16} aria-hidden="true" />
                 </div>
-                <div className="text-xs font-semibold text-zinc-800">Cần chọn ít nhất 2 phiên để đối chứng</div>
-                <p className="text-[11px] text-zinc-500 leading-normal">
+                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Cần chọn ít nhất 2 phiên để đối chứng</div>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-normal">
                   Vui lòng bấm chọn 2 phiên chạy trong danh sách bên trái (gán nhãn A và B) để hệ thống tự động so sánh tốc độ hội tụ và vẽ đồ thị đối chứng song song.
                 </p>
               </div>

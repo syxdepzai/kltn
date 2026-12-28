@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { buildApiUrl } from '../store/campaignStore';
+import { useReportModeStore } from '../store/reportModeStore';
 
 export interface ArtifactItem {
   name: string;
@@ -228,7 +229,6 @@ const BASELINE_ARTIFACTS: ArtifactItem[] = [
   },
 ];
 
-// Module-level persistent cache across all tab navigation
 const globalContentCache = new Map<string, string>();
 globalContentCache.set('loader.cpp', BASELINE_LOADER_CPP);
 globalContentCache.set('payload_iter_1.cpp', BASELINE_LOADER_CPP);
@@ -242,12 +242,12 @@ let globalSelectedArtifact: ArtifactItem = BASELINE_ARTIFACTS[0];
 let globalArtifactsDir = 'C:\\AgentWorkspace\\bin';
 
 export function ArtifactsView() {
+  const isA4Mode = useReportModeStore((s) => s.isA4Mode);
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(globalArtifactsList);
   const [artifactsDir, setArtifactsDir] = useState<string>(globalArtifactsDir);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedArtifact, setSelectedArtifact] = useState<ArtifactItem | null>(globalSelectedArtifact);
 
-  // Content preview state
   const [previewContent, setPreviewContent] = useState<string>(() => {
     if (globalSelectedArtifact && PREVIEWABLE_EXTENSIONS.has(globalSelectedArtifact.extension.toLowerCase())) {
       return (
@@ -260,17 +260,14 @@ export function ArtifactsView() {
   const [isLoadingContent, setIsLoadingContent] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
 
-  // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'exe' | 'cpp' | 'resource'>('all');
   const [codeSearch, setCodeSearch] = useState('');
 
-  // Clipboard copy states
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
-  // Load content for a selected artifact
   const loadArtifactContent = useCallback(async (item: ArtifactItem) => {
     const isText = PREVIEWABLE_EXTENSIONS.has(item.extension.toLowerCase());
     if (!isText) {
@@ -300,7 +297,6 @@ export function ArtifactsView() {
       globalContentCache.set(cacheKey, text);
       setPreviewContent(text);
     } catch (err: any) {
-      // If live fetch fails, check if we have baseline fallback for cpp
       if (item.extension === '.cpp') {
         globalContentCache.set(cacheKey, BASELINE_LOADER_CPP);
         setPreviewContent(BASELINE_LOADER_CPP);
@@ -313,7 +309,6 @@ export function ArtifactsView() {
     }
   }, []);
 
-  // Handle selecting an artifact
   const handleSelectArtifact = useCallback(
     (item: ArtifactItem) => {
       globalSelectedArtifact = item;
@@ -324,7 +319,6 @@ export function ArtifactsView() {
     [loadArtifactContent]
   );
 
-  // Fetch list of artifacts from API in background (silent by default)
   const fetchArtifacts = useCallback(
     async (isManual = false) => {
       if (isManual) {
@@ -344,7 +338,6 @@ export function ArtifactsView() {
               setArtifactsDir(data.artifacts_dir);
             }
 
-            // Sync selected item
             setSelectedArtifact((current) => {
               const prev = current || globalSelectedArtifact;
               const match = items.find(
@@ -354,7 +347,6 @@ export function ArtifactsView() {
                 globalSelectedArtifact = match;
                 return match;
               }
-              // Pick first .exe or .cpp
               const defaultTarget = items.find((x) => x.extension === '.exe') || items[0];
               globalSelectedArtifact = defaultTarget;
               loadArtifactContent(defaultTarget);
@@ -363,7 +355,7 @@ export function ArtifactsView() {
           }
         }
       } catch {
-        // Keeps baseline fallback intact without breaking UI
+        // Keeps baseline fallback intact
       } finally {
         if (isManual) {
           setIsLoading(false);
@@ -374,11 +366,9 @@ export function ArtifactsView() {
   );
 
   useEffect(() => {
-    // Background sync on mount
     fetchArtifacts(false);
   }, [fetchArtifacts]);
 
-  // Copy helpers
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedHash(text);
@@ -398,7 +388,6 @@ export function ArtifactsView() {
     setTimeout(() => setCopiedCmd(false), 2000);
   };
 
-  // Filtered artifacts
   const filteredArtifacts = useMemo(() => {
     return artifacts.filter((a) => {
       if (searchTerm) {
@@ -420,7 +409,6 @@ export function ArtifactsView() {
     [artifacts]
   );
 
-  // Line splitting for code preview
   const previewLines = useMemo(() => {
     if (!previewContent) return [];
     return previewContent.split(/\r?\n/);
@@ -432,7 +420,6 @@ export function ArtifactsView() {
     return previewLines.filter((line) => line.toLowerCase().includes(q)).length;
   }, [previewLines, codeSearch]);
 
-  // Jump to corresponding source code (.cpp) if available
   const handleJumpToSource = () => {
     const cppItem = artifacts.find((a) => a.extension === '.cpp');
     if (cppItem) {
@@ -441,29 +428,39 @@ export function ArtifactsView() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-white overflow-hidden font-sans">
-      {/* 1. Global Header Toolbar (48px) */}
-      <div className="h-12 px-4 border-b border-zinc-200 bg-white flex items-center justify-between gap-4 shrink-0 select-none">
-        {/* Search */}
-        <div className="relative w-60">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+    <div
+      className={clsx(
+        'flex-1 flex flex-col bg-white dark:bg-[#09090B] font-sans',
+        isA4Mode ? 'h-auto overflow-visible' : 'h-full overflow-hidden'
+      )}
+    >
+      {/* 1. Global Header Toolbar */}
+      <div
+        data-capture-hide="true"
+        className="min-h-12 py-2 px-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-wrap items-center justify-between gap-2 shrink-0 select-none"
+      >
+        <div className="relative w-full sm:w-60">
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            aria-label="Tìm kiếm hiện vật theo tên tệp"
             placeholder="Tìm theo tên tệp..."
-            className="w-full bg-zinc-50 border border-zinc-200 rounded-md pl-8 pr-3 py-1 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 focus:bg-white transition-colors"
+            className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-md pl-8 pr-3 py-1.5 text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 transition-colors"
           />
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setFilterType('all')}
+            aria-pressed={filterType === 'all'}
             className={clsx(
               'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer shrink-0',
-              filterType === 'all' ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              filterType === 'all'
+                ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
             )}
           >
             Tất cả ({artifacts.length})
@@ -471,42 +468,50 @@ export function ArtifactsView() {
           <button
             type="button"
             onClick={() => setFilterType('exe')}
+            aria-pressed={filterType === 'exe'}
             className={clsx(
               'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer shrink-0 flex items-center gap-1',
-              filterType === 'exe' ? 'bg-blue-600 text-white font-semibold' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              filterType === 'exe'
+                ? 'bg-blue-700 text-white font-semibold'
+                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
             )}
           >
-            <Shield size={12} />
+            <Shield size={12} aria-hidden="true" />
             <span>Tệp PE64 (.exe: {exeCount})</span>
           </button>
           <button
             type="button"
             onClick={() => setFilterType('cpp')}
+            aria-pressed={filterType === 'cpp'}
             className={clsx(
               'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer shrink-0 flex items-center gap-1',
-              filterType === 'cpp' ? 'bg-zinc-900 text-white font-semibold' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              filterType === 'cpp'
+                ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
             )}
           >
-            <FileCode size={12} />
+            <FileCode size={12} aria-hidden="true" />
             <span>Mã nguồn (.cpp: {cppCount})</span>
           </button>
           <button
             type="button"
             onClick={() => setFilterType('resource')}
+            aria-pressed={filterType === 'resource'}
             className={clsx(
               'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer shrink-0',
-              filterType === 'resource' ? 'bg-zinc-900 text-white font-semibold' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              filterType === 'resource'
+                ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white'
             )}
           >
             Tài nguyên ({resourceCount})
           </button>
         </div>
 
-        {/* Refresh button & Directory badge */}
         <div className="flex items-center gap-2 shrink-0">
           {artifactsDir && (
             <span
-              className="hidden 2xl:inline-flex items-center px-2 py-1 rounded bg-zinc-50 border border-zinc-200 font-mono text-[11px] text-zinc-500 max-w-xs truncate"
+              className="hidden 2xl:inline-flex items-center px-2 py-1 rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono text-xs text-zinc-600 dark:text-zinc-400 max-w-xs truncate"
               title={`Thư mục đích: ${artifactsDir}`}
             >
               {artifactsDir}
@@ -516,34 +521,46 @@ export function ArtifactsView() {
             type="button"
             onClick={() => fetchArtifacts(true)}
             disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition-colors cursor-pointer"
+            aria-label="Làm mới danh sách hiện vật"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 transition-colors cursor-pointer"
           >
-            <RefreshCw size={12} className={clsx(isLoading && 'animate-spin')} />
+            <RefreshCw size={12} className={clsx(isLoading && 'animate-spin')} aria-hidden="true" />
             <span>Làm mới</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Permanent Master-Detail Split Pane */}
-      <div className="flex-1 flex min-h-0 divide-x divide-zinc-200 overflow-hidden">
-        {/* === LEFT COLUMN: Master Artifacts List (400px - 440px) === */}
-        <div className="w-80 md:w-96 lg:w-[420px] shrink-0 flex flex-col bg-zinc-50/40 overflow-hidden">
-          {/* Subheader */}
-          <div className="h-9 px-3.5 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between text-[11px] font-mono text-zinc-500 shrink-0 select-none">
-            <span className="font-medium text-zinc-700">
+      {/* 2. Responsive Master-Detail Split Pane */}
+      <div
+        className={clsx(
+          'flex-1 flex min-h-0 divide-zinc-200 dark:divide-zinc-800',
+          isA4Mode
+            ? 'flex-col divide-y overflow-visible'
+            : 'flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x overflow-hidden'
+        )}
+      >
+        {/* LEFT COLUMN: Master Artifacts List */}
+        <div
+          data-capture-hide="true"
+          className={clsx(
+            'shrink-0 flex flex-col bg-zinc-50/50 dark:bg-[#0C0C0F]',
+            isA4Mode ? 'w-full max-h-48 overflow-y-auto' : 'w-full lg:w-88 xl:w-[400px] max-h-64 lg:max-h-none overflow-hidden'
+          )}
+        >
+          <div className="h-9 px-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-between text-xs font-mono text-zinc-600 dark:text-zinc-400 shrink-0 select-none">
+            <span className="font-medium text-zinc-800 dark:text-zinc-200">
               DANH MỤC HIỆN VẬT ({filteredArtifacts.length})
             </span>
-            <span className="text-emerald-700 font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 inline-block animate-pulse" aria-hidden="true" />
               Sẵn sàng
             </span>
           </div>
 
-          {/* List items */}
-          <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
+          <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80">
             {filteredArtifacts.length === 0 ? (
-              <div className="h-60 flex flex-col items-center justify-center text-zinc-400 text-xs px-4 text-center">
-                <FolderArchive size={30} className="mb-2 text-zinc-300" />
+              <div className="h-48 flex flex-col items-center justify-center text-zinc-600 dark:text-zinc-400 text-xs px-4 text-center">
+                <FolderArchive size={28} className="mb-2 text-zinc-400 dark:text-zinc-600" aria-hidden="true" />
                 <span>Không có tệp nào phù hợp với bộ lọc hiện tại</span>
               </div>
             ) : (
@@ -559,90 +576,90 @@ export function ArtifactsView() {
                 return (
                   <div
                     key={a.relative_path || a.name}
-                    onClick={() => handleSelectArtifact(a)}
                     className={clsx(
-                      'p-3 cursor-pointer transition-all border-l-4 group',
+                      'p-3 transition-all border-l-4 group flex items-start justify-between gap-2',
                       isSelected
-                        ? 'bg-blue-50/80 border-l-blue-600 shadow-[inset_0_1px_0_rgba(0,0,0,0.02)]'
-                        : 'border-l-transparent hover:bg-white hover:border-l-zinc-300'
+                        ? 'bg-blue-50/85 dark:bg-blue-950/45 border-l-blue-600 dark:border-l-blue-400'
+                        : 'border-l-transparent hover:bg-white dark:hover:bg-zinc-900/70 hover:border-l-zinc-300 dark:hover:border-l-zinc-700'
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        {/* Type Icon Badge */}
-                        <div
-                          className={clsx(
-                            'p-1.5 rounded shrink-0 mt-0.5 border',
-                            isExe
-                              ? 'bg-blue-100/80 text-blue-700 border-blue-300'
-                              : isCpp
-                              ? 'bg-emerald-100/80 text-emerald-700 border-emerald-300'
-                              : isRes
-                              ? 'bg-purple-100/80 text-purple-700 border-purple-300'
-                              : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                          )}
-                        >
-                          {isExe ? (
-                            <Shield size={14} />
-                          ) : isCpp ? (
-                            <FileCode size={14} />
-                          ) : isRes ? (
-                            <Layers size={14} />
-                          ) : (
-                            <File size={14} />
-                          )}
-                        </div>
-
-                        {/* Title & Info */}
-                        <div className="min-w-0">
-                          <h4
-                            className={clsx(
-                              'font-mono text-xs font-semibold truncate leading-tight',
-                              isSelected ? 'text-blue-950 font-bold' : 'text-zinc-900 group-hover:text-blue-800'
-                            )}
-                          >
-                            {a.name}
-                          </h4>
-                          {a.relative_path && a.relative_path.includes('/') && (
-                            <span className="block text-[10px] font-mono text-zinc-400 truncate mt-0.5">
-                              {a.relative_path.slice(0, a.relative_path.lastIndexOf('/'))}
-                            </span>
-                          )}
-
-                          {/* Metadata row */}
-                          <div className="flex items-center gap-2 mt-1.5 text-[10.5px] font-mono text-zinc-500">
-                            <span
-                              className={clsx(
-                                'px-1.5 py-0.2 rounded border font-semibold uppercase text-[9.5px]',
-                                isExe
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                  : isCpp
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                              )}
-                            >
-                              {a.extension.replace('.', '') || 'BIN'}
-                            </span>
-                            <span>{a.size_human}</span>
-                            <span>·</span>
-                            <span>{a.modified_time_str.split(' ')[1] || a.modified_time_str}</span>
-                          </div>
-                        </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectArtifact(a)}
+                      aria-pressed={Boolean(isSelected)}
+                      className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div
+                        className={clsx(
+                          'p-1.5 rounded shrink-0 mt-0.5 border',
+                          isExe
+                            ? 'bg-blue-100/80 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800'
+                            : isCpp
+                            ? 'bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                            : isRes
+                            ? 'bg-purple-100/80 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                        )}
+                      >
+                        {isExe ? (
+                          <Shield size={14} aria-hidden="true" />
+                        ) : isCpp ? (
+                          <FileCode size={14} aria-hidden="true" />
+                        ) : isRes ? (
+                          <Layers size={14} aria-hidden="true" />
+                        ) : (
+                          <File size={14} aria-hidden="true" />
+                        )}
                       </div>
 
-                      {/* Quick Download Action */}
-                      <a
-                        href={buildApiUrl(
-                          `/api/artifacts/download?file=${encodeURIComponent(a.relative_path || a.name)}`
+                      <div className="min-w-0 flex-1">
+                        <h4
+                          className={clsx(
+                            'font-mono text-xs font-semibold truncate leading-tight',
+                            isSelected
+                              ? 'text-blue-950 dark:text-blue-100 font-bold'
+                              : 'text-zinc-950 dark:text-zinc-100 group-hover:text-blue-700 dark:group-hover:text-blue-400'
+                          )}
+                        >
+                          {a.name}
+                        </h4>
+                        {a.relative_path && a.relative_path.includes('/') && (
+                          <span className="block text-[11px] font-mono text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
+                            {a.relative_path.slice(0, a.relative_path.lastIndexOf('/'))}
+                          </span>
                         )}
-                        download
-                        onClick={(e) => e.stopPropagation()}
-                        title="Tải tệp này về máy"
-                        className="p-1.5 rounded text-zinc-400 hover:text-blue-700 hover:bg-blue-50 transition-colors shrink-0 mt-0.5"
-                      >
-                        <Download size={13} />
-                      </a>
-                    </div>
+
+                        <div className="flex items-center gap-2 mt-1.5 text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
+                          <span
+                            className={clsx(
+                              'px-1.5 py-0.5 rounded border font-semibold uppercase text-[10px]',
+                              isExe
+                                ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                : isCpp
+                                ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+                            )}
+                          >
+                            {a.extension.replace('.', '') || 'BIN'}
+                          </span>
+                          <span>{a.size_human}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{a.modified_time_str.split(' ')[1] || a.modified_time_str}</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <a
+                      href={buildApiUrl(
+                        `/api/artifacts/download?file=${encodeURIComponent(a.relative_path || a.name)}`
+                      )}
+                      download
+                      aria-label={`Tải tệp ${a.name}`}
+                      title="Tải tệp này về máy"
+                      className="p-1.5 rounded text-zinc-600 dark:text-zinc-400 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors shrink-0 mt-0.5"
+                    >
+                      <Download size={14} aria-hidden="true" />
+                    </a>
                   </div>
                 );
               })
@@ -650,47 +667,46 @@ export function ArtifactsView() {
           </div>
         </div>
 
-        {/* === RIGHT COLUMN: Permanent Code / Executable Inspector (flex-1) === */}
-        <div className="flex-1 min-w-0 flex flex-col bg-white overflow-hidden">
+        {/* RIGHT COLUMN: Code / Executable Inspector */}
+        <div className={clsx('flex-1 min-w-0 flex flex-col bg-white dark:bg-[#111114]', isA4Mode ? 'overflow-visible' : 'overflow-hidden')}>
           {selectedArtifact ? (
             <>
-              {/* Top Inspector Header (48px) */}
-              <div className="h-12 px-4 border-b border-zinc-200 bg-zinc-50/90 flex items-center justify-between gap-3 shrink-0 select-none">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="min-h-12 py-2 px-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/80 flex flex-wrap items-center justify-between gap-3 shrink-0 select-none">
+                <div className="flex items-center gap-2 min-w-0">
                   {selectedArtifact.extension === '.exe' ? (
-                    <Shield size={16} className="text-blue-600 shrink-0" />
+                    <Shield size={16} className="text-blue-700 dark:text-blue-400 shrink-0" aria-hidden="true" />
                   ) : (
-                    <FileCode size={16} className="text-emerald-600 shrink-0" />
+                    <FileCode size={16} className="text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                   )}
-                  <h3 className="font-mono text-xs md:text-sm font-bold text-zinc-950 truncate">
+                  <h3 className="font-mono text-xs md:text-sm font-bold text-zinc-950 dark:text-zinc-50 truncate">
                     {selectedArtifact.name}
                   </h3>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-zinc-200/80 text-zinc-800 uppercase">
+                  <span className="px-1.5 py-0.5 rounded text-xs font-mono font-medium bg-zinc-200/80 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 uppercase">
                     {selectedArtifact.extension.replace('.', '')}
                   </span>
-                  <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded text-[10px] font-mono bg-zinc-100 text-zinc-600 border border-zinc-200">
+                  <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded text-xs font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
                     {selectedArtifact.size_human}
                   </span>
                   {selectedArtifact.extension !== '.exe' && previewLines.length > 0 && (
-                    <span className="hidden md:inline-flex text-[11px] font-mono text-zinc-500">
+                    <span className="hidden md:inline-flex text-xs font-mono text-zinc-600 dark:text-zinc-400">
                       {previewLines.length} dòng
                     </span>
                   )}
                 </div>
 
-                {/* Right Action buttons */}
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div data-capture-hide="true" className="flex items-center gap-1.5 shrink-0">
                   {selectedArtifact.sha256 && (
                     <button
                       type="button"
                       onClick={() => copyToClipboard(selectedArtifact.sha256!)}
-                      className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded border border-zinc-200 bg-white hover:bg-zinc-100 text-[11px] font-mono text-zinc-600 transition-colors cursor-pointer"
+                      aria-label="Sao chép mã băm SHA256"
+                      className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-mono text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
                       title="Sao chép toàn bộ mã băm SHA256"
                     >
                       {copiedHash === selectedArtifact.sha256 ? (
-                        <Check size={11} className="text-emerald-600" />
+                        <Check size={12} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       ) : (
-                        <Copy size={11} className="text-zinc-400" />
+                        <Copy size={12} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                       )}
                       <span>SHA: {selectedArtifact.sha256.substring(0, 10)}...</span>
                     </button>
@@ -701,12 +717,13 @@ export function ArtifactsView() {
                       type="button"
                       onClick={handleCopyCode}
                       disabled={!previewContent}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition-colors cursor-pointer disabled:opacity-40"
+                      aria-label="Sao chép mã nguồn"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-40"
                     >
                       {copiedCode ? (
-                        <Check size={12} className="text-emerald-600" />
+                        <Check size={12} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       ) : (
-                        <Copy size={12} className="text-zinc-500" />
+                        <Copy size={12} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                       )}
                       <span className="hidden sm:inline">
                         {copiedCode ? 'Đã sao chép' : 'Sao chép mã'}
@@ -721,104 +738,101 @@ export function ArtifactsView() {
                       )}`
                     )}
                     download
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs"
+                    aria-label={`Tải về ${selectedArtifact.name}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs"
                   >
-                    <Download size={12} />
+                    <Download size={12} aria-hidden="true" />
                     <span>Tải tệp</span>
                   </a>
                 </div>
               </div>
 
-              {/* Inspector Content Body */}
               {selectedArtifact.extension === '.exe' ? (
-                /* === EXECUTABLE BINARY INSPECTOR VIEW === */
-                <div className="flex-1 overflow-y-auto p-5 bg-zinc-50/50 space-y-4">
-                  {/* Hero Card */}
-                  <div className="bg-white border border-zinc-200 rounded-lg p-5 shadow-xs">
-                    <div className="flex items-start justify-between gap-4">
+                <div className={clsx('flex-1 p-5 bg-zinc-50/50 dark:bg-[#09090B] space-y-4', isA4Mode ? 'overflow-visible' : 'overflow-y-auto')}>
+                  <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 shadow-xs">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-                          <Cpu size={24} />
+                        <div className="w-12 h-12 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-blue-700 dark:text-blue-400 shrink-0">
+                          <Cpu size={24} aria-hidden="true" />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <h2 className="font-mono text-base font-bold text-zinc-950">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-mono text-base font-bold text-zinc-950 dark:text-zinc-50">
                               {selectedArtifact.name}
                             </h2>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <span className="px-2 py-0.5 rounded text-xs font-mono font-semibold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                               PE32+ x86_64
                             </span>
                           </div>
-                          <p className="text-xs text-zinc-500 mt-0.5">
+                          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
                             Tệp thực thi Windows x64 được biên dịch trực tiếp từ MSVC cl.exe với 4 tầng né tránh EDR
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleJumpToSource}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-800 transition-colors cursor-pointer"
-                        >
-                          <FileCode size={13} className="text-emerald-600" />
-                          <span>Xem mã nguồn loader.cpp</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-capture-hide="true"
+                        onClick={handleJumpToSource}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        <FileCode size={13} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <span>Xem mã nguồn loader.cpp</span>
+                      </button>
                     </div>
 
-                    {/* Metadata Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-zinc-100">
-                      <div className="p-2.5 rounded bg-zinc-50 border border-zinc-100">
-                        <span className="text-[10px] font-mono uppercase text-zinc-400 block">Kích thước</span>
-                        <span className="font-mono text-xs font-bold text-zinc-900 mt-0.5 block">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-zinc-200/70 dark:border-zinc-800">
+                      <div className="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                        <span className="text-xs font-mono uppercase text-zinc-600 dark:text-zinc-400 block">Kích thước</span>
+                        <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 mt-0.5 block">
                           {selectedArtifact.size_human} ({selectedArtifact.size_bytes.toLocaleString()} bytes)
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-zinc-50 border border-zinc-100">
-                        <span className="text-[10px] font-mono uppercase text-zinc-400 block">Thời gian tạo</span>
-                        <span className="font-mono text-xs font-bold text-zinc-900 mt-0.5 block">
+                      <div className="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                        <span className="text-xs font-mono uppercase text-zinc-600 dark:text-zinc-400 block">Thời gian tạo</span>
+                        <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 mt-0.5 block">
                           {selectedArtifact.modified_time_str}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-zinc-50 border border-zinc-100">
-                        <span className="text-[10px] font-mono uppercase text-zinc-400 block">Subsystem</span>
-                        <span className="font-mono text-xs font-bold text-zinc-900 mt-0.5 block">
+                      <div className="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                        <span className="text-xs font-mono uppercase text-zinc-600 dark:text-zinc-400 block">Subsystem</span>
+                        <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 mt-0.5 block">
                           Windows CUI / GUI Native
                         </span>
                       </div>
-                      <div className="p-2.5 rounded bg-zinc-50 border border-zinc-100">
-                        <span className="text-[10px] font-mono uppercase text-zinc-400 block">Mục tiêu nạp</span>
-                        <span className="font-mono text-xs font-bold text-zinc-900 mt-0.5 block">
+                      <div className="p-2.5 rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                        <span className="text-xs font-mono uppercase text-zinc-600 dark:text-zinc-400 block">Mục tiêu nạp</span>
+                        <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 mt-0.5 block">
                           Windows 11 Target VM
                         </span>
                       </div>
                     </div>
 
-                    {/* Full SHA-256 Checksum */}
                     {selectedArtifact.sha256 && (
-                      <div className="mt-4 p-3 rounded-md bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-mono uppercase text-zinc-400 block">
+                      <div className="mt-4 p-3 rounded-md bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <span className="text-xs font-mono uppercase text-zinc-600 dark:text-zinc-400 block">
                             Mã băm toàn vẹn SHA-256 (Artifact Checksum)
                           </span>
-                          <span className="font-mono text-xs text-zinc-800 truncate block mt-0.5 select-all">
+                          <span className="font-mono text-xs text-zinc-900 dark:text-zinc-100 break-all block mt-0.5 select-all">
                             {selectedArtifact.sha256}
                           </span>
                         </div>
                         <button
                           type="button"
+                          data-capture-hide="true"
                           onClick={() => copyToClipboard(selectedArtifact.sha256!)}
-                          className="px-2.5 py-1 rounded bg-white hover:bg-zinc-100 border border-zinc-200 text-xs font-mono text-zinc-700 transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+                          aria-label="Sao chép toàn bộ mã băm SHA256"
+                          className="px-2.5 py-1 rounded bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 text-xs font-mono text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer shrink-0 flex items-center gap-1"
                         >
                           {copiedHash === selectedArtifact.sha256 ? (
                             <>
-                              <Check size={12} className="text-emerald-600" />
+                              <Check size={12} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                               <span>Đã sao chép</span>
                             </>
                           ) : (
                             <>
-                              <Copy size={12} className="text-zinc-500" />
+                              <Copy size={12} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                               <span>Sao chép SHA256</span>
                             </>
                           )}
@@ -827,68 +841,35 @@ export function ArtifactsView() {
                     )}
                   </div>
 
-                  {/* Architecture & Defensive Hardening Matrix */}
-                  <div className="bg-white border border-zinc-200 rounded-lg p-5 shadow-xs">
-                    <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-900 mb-3 flex items-center gap-2">
-                      <Terminal size={14} className="text-blue-600" />
+                  <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 shadow-xs">
+                    <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-50 mb-3 flex items-center gap-2">
+                      <Terminal size={14} className="text-blue-700 dark:text-blue-400" aria-hidden="true" />
                       <span>Cấu hình 4 Tầng Chiến thuật Né tránh (Defensive Matrix)</span>
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="p-3 rounded-md border border-zinc-200 bg-zinc-50/70">
-                        <div className="flex items-center justify-between text-xs font-mono">
-                          <span className="font-semibold text-zinc-800">Tầng 1: Evasion / Unhooking</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                            SLOT 1
-                          </span>
+                      {[
+                        { slot: 'SLOT 1', title: 'Tầng 1: Chữ ký tĩnh & Entropy', desc: 'RCDATA Resource Embedding, mã hóa XOR nhiều byte và giảm entropy PE header.' },
+                        { slot: 'SLOT 2', title: 'Tầng 2: AMSI & ETW Patching', desc: 'Vô hiệu hóa bộ quét AMSI & theo dõi sự kiện ETW cục bộ trong vùng nhớ tiến trình.' },
+                        { slot: 'SLOT 3', title: 'Tầng 3: Syscall & Unhooking', desc: 'Gọi Indirect Syscall (Hell’s Gate / Halo’s Gate) né tránh user-mode hooks tại ntdll.dll.' },
+                        { slot: 'SLOT 4', title: 'Tầng 4: Payload Injection', desc: 'Thực thi shellcode tuân thủ W^X (RW → RX) qua Remote Thread / Early Bird APC.' },
+                      ].map((item) => (
+                        <div key={item.slot} className="p-3 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900">
+                          <div className="flex items-center justify-between text-xs font-mono">
+                            <span className="font-semibold text-zinc-900 dark:text-zinc-100">{item.title}</span>
+                            <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold">
+                              {item.slot}
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">{item.desc}</p>
                         </div>
-                        <p className="text-[11px] text-zinc-500 mt-1">
-                          Vô hiệu hóa bộ quét AMSI & theo dõi sự kiện ETW trong bộ nhớ tiến trình (Memory Patching).
-                        </p>
-                      </div>
-
-                      <div className="p-3 rounded-md border border-zinc-200 bg-zinc-50/70">
-                        <div className="flex items-center justify-between text-xs font-mono">
-                          <span className="font-semibold text-zinc-800">Tầng 2: Dynamic API Resolution</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                            SLOT 2
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 mt-1">
-                          Ẩn giấu IAT (Import Address Table) thông qua phân giải hàm động bằng thuật toán băm DJB2/Murmur3.
-                        </p>
-                      </div>
-
-                      <div className="p-3 rounded-md border border-zinc-200 bg-zinc-50/70">
-                        <div className="flex items-center justify-between text-xs font-mono">
-                          <span className="font-semibold text-zinc-800">Tầng 3: Syscall & Stack Spoofing</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                            SLOT 3
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 mt-1">
-                          Gọi Indirect Syscall (Hell's Gate) kết hợp làm giả Call Stack (SilentMoonwalk) qua ml64.
-                        </p>
-                      </div>
-
-                      <div className="p-3 rounded-md border border-zinc-200 bg-zinc-50/70">
-                        <div className="flex items-center justify-between text-xs font-mono">
-                          <span className="font-semibold text-zinc-800">Tầng 4: Payload Injection</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">
-                            SLOT 4
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 mt-1">
-                          Thực thi shellcode an toàn trong bộ nhớ (Remote Thread / APC Early Bird Injection).
-                        </p>
-                      </div>
+                      ))}
                     </div>
                   </div>
 
-                  {/* VM Execution & Testing Snippet */}
-                  <div className="bg-white border border-zinc-200 rounded-lg p-5 shadow-xs">
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-900 flex items-center gap-2">
-                        <FileCheck size={14} className="text-zinc-600" />
+                  <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-lg p-5 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-950 dark:text-zinc-50 flex items-center gap-2">
+                        <FileCheck size={14} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                         <span>Lệnh kiểm thử trên máy ảo đích (Windows Victim VM)</span>
                       </h3>
                       <button
@@ -898,39 +879,42 @@ export function ArtifactsView() {
                             `Start-Process -FilePath "C:\\AgentWorkspace\\bin\\${selectedArtifact.name}" -Wait`
                           )
                         }
-                        className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
+                        aria-label="Sao chép lệnh PowerShell"
+                        className="inline-flex items-center gap-1 text-xs text-blue-700 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 font-medium cursor-pointer"
                       >
-                        {copiedCmd ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                        {copiedCmd ? <Check size={12} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                         <span>{copiedCmd ? 'Đã sao chép' : 'Sao chép lệnh PowerShell'}</span>
                       </button>
                     </div>
-                    <pre className="p-3 rounded bg-zinc-900 text-zinc-100 font-mono text-xs overflow-x-auto select-all">
+                    <pre className="p-3 rounded bg-zinc-950 text-zinc-100 border border-zinc-800 font-mono text-xs overflow-x-auto select-all">
                       <code>
                         # Chạy trực tiếp tệp thực thi trên máy ảo Windows 11 kiểm thử:{'\n'}
-                        Start-Process -FilePath "C:\AgentWorkspace\bin\{selectedArtifact.name}" -Wait
+                        Start-Process -FilePath &quot;C:\AgentWorkspace\bin\{selectedArtifact.name}&quot; -Wait
                       </code>
                     </pre>
                   </div>
                 </div>
               ) : (
-                /* === SOURCE CODE & TEXT ARTIFACT VIEWER === */
-                <div className="flex-1 flex flex-col min-h-0 bg-white overflow-hidden">
-                  {/* Code Search Toolbar */}
-                  <div className="px-4 py-2 border-b border-zinc-200 bg-white flex items-center justify-between gap-3 shrink-0">
-                    <div className="relative flex-1 max-w-sm">
-                      <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <div className={clsx('flex-1 flex flex-col min-h-0 bg-white dark:bg-[#111114]', isA4Mode ? 'overflow-visible' : 'overflow-hidden')}>
+                  <div
+                    data-capture-hide="true"
+                    className="px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-wrap items-center justify-between gap-3 shrink-0"
+                  >
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                       <input
                         type="text"
                         value={codeSearch}
                         onChange={(e) => setCodeSearch(e.target.value)}
+                        aria-label="Tìm từ khóa trong mã nguồn"
                         placeholder="Tìm trong mã nguồn (vd: SLOT_, run_stage, CHECKPOINT)..."
-                        className="w-full pl-7 pr-2.5 py-1 bg-zinc-50 border border-zinc-200 rounded text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:bg-white font-mono"
+                        className="w-full pl-8 pr-2.5 py-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:border-blue-600 focus:bg-white dark:focus:bg-zinc-950 font-mono"
                       />
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 shrink-0 select-none">
+                    <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-600 dark:text-zinc-400 shrink-0 select-none">
                       {codeSearch.trim() ? (
-                        <span className="text-blue-700 font-medium">{matchingLineCount} dòng khớp</span>
+                        <span className="text-blue-700 dark:text-blue-400 font-medium">{matchingLineCount} dòng khớp</span>
                       ) : (
                         <div className="hidden sm:flex items-center gap-1">
                           {['SLOT', 'run_stage', 'CHECKPOINT', 'NTSTATUS'].map((token) => (
@@ -938,7 +922,7 @@ export function ArtifactsView() {
                               key={token}
                               type="button"
                               onClick={() => setCodeSearch(token)}
-                              className="px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 text-[10px] cursor-pointer transition-colors"
+                              className="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] cursor-pointer transition-colors"
                             >
                               {token}
                             </button>
@@ -948,23 +932,22 @@ export function ArtifactsView() {
                     </div>
                   </div>
 
-                  {/* Code Line Display */}
-                  <div className="flex-1 overflow-auto bg-zinc-50/40 select-text">
+                  <div className={clsx('flex-1 bg-zinc-50/40 dark:bg-[#09090B] select-text', isA4Mode ? 'overflow-visible' : 'overflow-auto')}>
                     {isLoadingContent ? (
-                      <div className="h-60 flex flex-col items-center justify-center gap-2 text-xs text-zinc-500">
-                        <Loader2 size={18} className="animate-spin text-blue-600" />
+                      <div className="h-60 flex flex-col items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                        <Loader2 size={18} className="animate-spin text-blue-600 dark:text-blue-400" aria-hidden="true" />
                         <span>Đang tải nội dung tệp...</span>
                       </div>
                     ) : contentError ? (
-                      <div className="m-4 p-4 rounded-md bg-red-50 border border-red-200 text-xs text-red-700 font-mono flex items-start gap-2">
-                        <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                      <div className="m-4 p-4 rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200 font-mono flex items-start gap-2">
+                        <AlertCircle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
                         <div>
                           <span className="font-semibold block">Lỗi tải tệp:</span>
                           <span>{contentError}</span>
                         </div>
                       </div>
                     ) : (
-                      <div className="py-2 font-mono text-[11.5px] leading-[1.6] text-zinc-800">
+                      <div className="py-2 font-mono text-xs leading-[1.6] text-zinc-900 dark:text-zinc-200">
                         {previewLines.map((line, i) => {
                           const query = codeSearch.trim().toLowerCase();
                           const isSearchMatch = Boolean(query && line.toLowerCase().includes(query));
@@ -975,21 +958,21 @@ export function ArtifactsView() {
                             <div
                               key={i}
                               className={clsx(
-                                'flex px-3 hover:bg-zinc-100/80',
+                                'flex px-3 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60',
                                 isSearchMatch
-                                  ? 'bg-amber-100/70'
+                                  ? 'bg-amber-100/75 dark:bg-amber-900/40'
                                   : isSlotMarker
-                                  ? 'bg-blue-50/70'
+                                  ? 'bg-blue-50/75 dark:bg-blue-950/45'
                                   : ''
                               )}
                             >
-                              <span className="w-11 shrink-0 pr-3 text-right text-zinc-400 select-none tabular-nums text-[10.5px]">
+                              <span className="w-11 shrink-0 pr-3 text-right text-zinc-600 dark:text-zinc-400 select-none tabular-nums text-xs">
                                 {i + 1}
                               </span>
                               <span
                                 className={clsx(
                                   'whitespace-pre overflow-x-visible',
-                                  isSlotMarker && 'text-blue-900 font-semibold'
+                                  isSlotMarker && 'text-blue-900 dark:text-blue-300 font-semibold'
                                 )}
                               >
                                 {line || ' '}
@@ -1004,11 +987,10 @@ export function ArtifactsView() {
               )}
             </>
           ) : (
-            /* Empty state fallback */
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-400">
-              <HardDrive size={36} className="mb-3 text-zinc-300" />
-              <h3 className="font-mono text-sm font-semibold text-zinc-700">Chưa chọn hiện vật</h3>
-              <p className="text-xs text-zinc-400 max-w-sm mt-1">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-600 dark:text-zinc-400">
+              <HardDrive size={36} className="mb-3 text-zinc-400 dark:text-zinc-600" aria-hidden="true" />
+              <h3 className="font-mono text-sm font-semibold text-zinc-800 dark:text-zinc-200">Chưa chọn hiện vật</h3>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-sm mt-1">
                 Chọn một tệp thực thi (.exe) hoặc mã nguồn C++ từ danh sách bên trái để kiểm tra chi tiết cấu trúc và nội dung.
               </p>
             </div>

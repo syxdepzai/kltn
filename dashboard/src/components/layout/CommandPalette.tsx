@@ -15,9 +15,12 @@ import {
   Command,
   ArrowRight,
   Database,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useCampaignStore } from '../../store/campaignStore';
+import { useThemeStore } from '../../store/themeStore';
 import type { DashboardView } from './Sidebar';
 
 interface CommandPaletteProps {
@@ -41,8 +44,7 @@ interface CommandItem {
   action: () => void;
 }
 
-export function CommandPalette({
-  isOpen,
+function CommandPaletteDialog({
   onClose,
   onSelectView,
   onSelectIteration,
@@ -50,7 +52,7 @@ export function CommandPalette({
   onTogglePresentationMode,
   onLaunchCampaign,
   onSelectArchitectureTab,
-}: CommandPaletteProps) {
+}: Omit<CommandPaletteProps, 'isOpen'>) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,34 +61,25 @@ export function CommandPalette({
   const scoreHistory = useCampaignStore((s) => s.scoreHistory);
   const resetAll = useCampaignStore((s) => s.resetAll);
   const toggleMockData = useCampaignStore((s) => s.toggleMockData);
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
-  // Focus input on open
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
-
-  // Global keydown: Ctrl+K or Meta+K
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    const timer = setTimeout(() => inputRef.current?.focus(), 30);
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
         e.preventDefault();
-        if (isOpen) onClose();
-        else setQuery('');
-      } else if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [onClose]);
 
-  // Build command list
   const commands: CommandItem[] = [
-    // Views
     {
       id: 'view-dashboard',
       category: 'Điều hướng',
@@ -196,8 +189,17 @@ export function CommandPalette({
         onClose();
       },
     },
-
-    // Modes & Actions
+    {
+      id: 'action-theme',
+      category: 'Hành động',
+      title: theme === 'dark' ? 'Chuyển giao diện Sáng (Light Mode)' : 'Chuyển giao diện Tối (SOC Dark Mode)',
+      subtitle: theme === 'dark' ? 'Phù hợp trình chiếu trên máy chiếu hội đồng' : 'Giao diện tối giảm mỏi mắt chuẩn Security Operations',
+      icon: theme === 'dark' ? Sun : Moon,
+      action: () => {
+        toggleTheme();
+        onClose();
+      },
+    },
     {
       id: 'action-presentation',
       category: 'Hành động',
@@ -243,12 +245,10 @@ export function CommandPalette({
         onClose();
       },
     },
-
-    // Iteration Switcher
     ...scoreHistory.map((rec) => ({
       id: `iter-${rec.iteration}`,
       category: 'Vòng chạy' as const,
-      title: `Xem chi tiết Vòng #${rec.iteration} (${rec.scorecard?.total_weighted_score?.toFixed(1) || '0.0'} pts)`,
+      title: `Xem chi tiết Vòng #${rec.iteration} (${rec.scorecard?.total_weighted_score?.toFixed(1) || '0.0'} đ)`,
       subtitle: `Kỹ thuật điều chỉnh: ${rec.selected_tactic} • ${rec.classification_status}`,
       icon: Sparkles,
       action: () => {
@@ -257,8 +257,6 @@ export function CommandPalette({
         onClose();
       },
     })),
-
-    // Common Tactics quick search
     {
       id: 'tactic-direct-syscall',
       category: 'Kỹ thuật',
@@ -305,7 +303,6 @@ export function CommandPalette({
     },
   ];
 
-  // Filter commands by query
   const filtered = query.trim()
     ? commands.filter(
         (c) =>
@@ -315,14 +312,13 @@ export function CommandPalette({
       )
     : commands;
 
-  // Handle keyboard list navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev + 1) % Math.max(1, filtered.length));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev - 1 + filtered.length) % Math.max(1, filtered.length));
+      setSelectedIndex((prev) => (prev - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (filtered[selectedIndex]) {
@@ -331,25 +327,24 @@ export function CommandPalette({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 select-none animate-in fade-in duration-100 font-sans">
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 px-4 select-none animate-in fade-in duration-100 font-sans">
       <div
-        className="fixed inset-0 bg-zinc-950/40 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-zinc-950/45 dark:bg-black/70 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Modal Dialog */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Thanh lệnh nhanh"
         onKeyDown={handleKeyDown}
-        className="relative z-50 w-full max-w-xl bg-white border border-zinc-200 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]"
+        className="relative z-50 w-full max-w-xl bg-white dark:bg-[#111114] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]"
       >
         {/* Search Input Bar */}
-        <div className="h-12 px-4 border-b border-zinc-200 flex items-center gap-3 shrink-0 bg-white">
-          <Search size={16} className="text-zinc-400 shrink-0" />
+        <div className="h-12 px-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-3 shrink-0 bg-white dark:bg-[#111114]">
+          <Search size={16} className="text-zinc-600 dark:text-zinc-400 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
@@ -358,10 +353,11 @@ export function CommandPalette({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
+            aria-label="Tìm kiếm lệnh, kỹ thuật hoặc vòng chạy"
             placeholder="Tìm kiếm tác vụ, kỹ thuật (SLOT...), chế độ trình chiếu hoặc vòng chạy..."
-            className="w-full text-xs text-zinc-900 placeholder:text-zinc-400 bg-transparent focus:outline-none font-sans"
+            className="w-full text-xs text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 bg-transparent focus:outline-none font-sans"
           />
-          <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded border border-zinc-200 bg-zinc-100 font-mono text-[10px] text-zinc-500 shrink-0">
+          <kbd className="hidden sm:inline-block px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 shrink-0">
             Esc
           </kbd>
         </div>
@@ -369,7 +365,7 @@ export function CommandPalette({
         {/* Command Results List */}
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
-            <div className="py-12 text-center text-xs text-zinc-400">
+            <div className="py-12 text-center text-xs text-zinc-600 dark:text-zinc-400">
               Không tìm thấy lệnh hoặc kỹ thuật nào phù hợp với &quot;{query}&quot;.
             </div>
           ) : (
@@ -378,29 +374,35 @@ export function CommandPalette({
               const Icon = item.icon;
 
               return (
-                <div
+                <button
                   key={item.id}
+                  type="button"
                   onClick={() => item.action()}
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={clsx(
-                    'px-3 py-2 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors',
-                    isSelected ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
+                    'w-full text-left px-3 py-2 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors',
+                    isSelected
+                      ? 'bg-zinc-900 dark:bg-blue-600 text-white'
+                      : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/80'
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
                       size={15}
-                      className={clsx('shrink-0', isSelected ? 'text-zinc-300' : 'text-zinc-400')}
+                      className={clsx(
+                        'shrink-0',
+                        isSelected ? 'text-zinc-200 dark:text-blue-100' : 'text-zinc-600 dark:text-zinc-400'
+                      )}
                     />
                     <div className="min-w-0">
-                      <div className={clsx('font-medium truncate', isSelected ? 'text-white' : 'text-zinc-900')}>
+                      <div className={clsx('font-medium truncate', isSelected ? 'text-white' : 'text-zinc-950 dark:text-zinc-100')}>
                         {item.title}
                       </div>
                       {item.subtitle && (
                         <div
                           className={clsx(
-                            'text-[11px] truncate mt-0.5',
-                            isSelected ? 'text-zinc-300' : 'text-zinc-400'
+                            'text-xs truncate mt-0.5',
+                            isSelected ? 'text-zinc-200 dark:text-blue-100' : 'text-zinc-600 dark:text-zinc-400'
                           )}
                         >
                           {item.subtitle}
@@ -412,33 +414,40 @@ export function CommandPalette({
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     <span
                       className={clsx(
-                        'text-[10px] font-mono px-1.5 py-0.5 rounded',
-                        isSelected ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-100 text-zinc-500'
+                        'text-[11px] font-mono px-1.5 py-0.5 rounded',
+                        isSelected
+                          ? 'bg-zinc-800 dark:bg-blue-700 text-zinc-100'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                       )}
                     >
                       {item.category}
                     </span>
-                    {isSelected && <ArrowRight size={12} className="text-zinc-300" />}
+                    {isSelected && <ArrowRight size={12} className="text-zinc-200" aria-hidden="true" />}
                   </div>
-                </div>
+                </button>
               );
             })
           )}
         </div>
 
         {/* Footer shortcuts hint */}
-        <div className="h-8 px-4 border-t border-zinc-200 bg-zinc-50 flex items-center justify-between text-[11px] text-zinc-400 font-mono shrink-0">
+        <div className="h-8 px-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400 font-mono shrink-0">
           <div className="flex items-center gap-3">
             <span>↑↓ di chuyển</span>
             <span>↵ chọn</span>
             <span>Esc đóng</span>
           </div>
           <div className="flex items-center gap-1">
-            <Command size={11} />
+            <Command size={11} aria-hidden="true" />
             <span>K</span>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+export function CommandPalette({ isOpen, ...props }: CommandPaletteProps) {
+  if (!isOpen) return null;
+  return <CommandPaletteDialog {...props} />;
 }

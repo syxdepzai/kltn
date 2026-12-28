@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
-import { Play, Square, Settings2, Clock, Monitor, Search } from 'lucide-react';
+import { Play, Square, Settings2, Clock, Monitor, Search, Menu, Sun, Moon } from 'lucide-react';
 import clsx from 'clsx';
 import { CampaignConfigPopover } from './CampaignConfigPopover';
 import { useCampaignStore, buildApiUrl } from '../../store/campaignStore';
+import { useThemeStore } from '../../store/themeStore';
 import type { DashboardView } from './Sidebar';
 
 interface TopbarProps {
@@ -17,6 +18,7 @@ interface TopbarProps {
   isPresentationMode?: boolean;
   onTogglePresentationMode?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 const VIEW_TITLES: Record<DashboardView, { title: string; subtitle: string }> = {
@@ -41,12 +43,15 @@ export function Topbar({
   isPresentationMode = false,
   onTogglePresentationMode,
   onOpenCommandPalette,
+  onOpenMobileMenu,
 }: TopbarProps) {
   const [showConfigPopover, setShowConfigPopover] = useState(false);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const campaign = useCampaignStore((s) => s.campaign);
   const startCampaign = useCampaignStore((s) => s.startCampaign);
   const abortCampaign = useCampaignStore((s) => s.abortCampaign);
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
   const handleStart = async () => {
     setShowConfigPopover(false);
@@ -71,76 +76,97 @@ export function Topbar({
   const viewMeta = VIEW_TITLES[activeView] || VIEW_TITLES.dashboard;
 
   return (
-    <header className="relative z-30 h-12 border-b border-zinc-200 bg-white px-4 flex items-center justify-between shrink-0 select-none">
-      {/* Left: View Title & Subtitle */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <h1 className="text-sm font-semibold text-zinc-900 tracking-tight whitespace-nowrap">
+    <header className="relative z-30 h-12 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 select-none">
+      {/* Left: Mobile Menu + View Title & Subtitle */}
+      <div className="flex items-center gap-2 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Mở menu điều hướng"
+            className="md:hidden p-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+          >
+            <Menu size={16} aria-hidden="true" />
+          </button>
+        )}
+
+        <h1 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 tracking-tight truncate">
           {viewMeta.title}
         </h1>
-        <span className="text-zinc-300 hidden sm:inline">|</span>
-        <span className="text-xs text-zinc-400 truncate hidden md:inline">
+        <span className="text-zinc-300 dark:text-zinc-700 hidden lg:inline" aria-hidden="true">|</span>
+        <span className="text-xs text-zinc-600 dark:text-zinc-400 truncate hidden xl:inline">
           {viewMeta.subtitle}
         </span>
 
         {hasC2Established && (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 ml-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 ml-1 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
             C2 đã kết nối
           </span>
         )}
       </div>
 
       {/* Right: Controls & Actions */}
-      <div className="flex items-center gap-2 relative">
+      <div className="flex items-center gap-1.5 sm:gap-2 relative shrink-0">
         {/* Uptime */}
-        <div className="hidden lg:flex items-center gap-1 font-mono text-xs text-zinc-400 mr-1 tabular-nums">
-          <Clock size={12} className="text-zinc-400" />
+        <div className="hidden xl:flex items-center gap-1 font-mono text-xs text-zinc-600 dark:text-zinc-400 mr-1 tabular-nums">
+          <Clock size={12} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
           <span>{formatUptime(uptimeSeconds)}</span>
         </div>
 
-        {/* Iteration Switcher */}
+        {/* Iteration Switcher (Pinned Live + scrollable #1..#N) */}
         {completedIterations.length > 0 && (
-          <div className="flex items-center gap-1.5 mr-1">
+          <div className="flex items-center gap-1.5 mr-0.5">
             {selectedIteration !== null && (
               <button
                 type="button"
                 onClick={() => onSelectIteration(null)}
-                className="px-2 py-0.5 rounded text-[11px] font-sans font-medium bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors cursor-pointer flex items-center gap-1 shadow-none"
+                aria-label={`Đang xem Vòng ${selectedIteration}, bấm để quay lại luồng trực tiếp`}
+                className="hidden lg:flex px-2 py-0.5 rounded text-xs font-sans font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer items-center gap-1 whitespace-nowrap"
                 title="Quay lại luồng trực tiếp (Esc)"
               >
-                <span>Đang xem Vòng #{selectedIteration}</span>
-                <span className="text-amber-400">•</span>
-                <span className="text-amber-700 font-normal">Quay lại Live</span>
+                <span>Vòng #{selectedIteration}</span>
+                <span aria-hidden="true">•</span>
+                <span>Live</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => onSelectIteration(null)}
-              className={clsx(
-                'px-2 py-1 rounded text-xs font-mono tabular-nums transition-colors cursor-pointer',
-                selectedIteration === null
-                  ? 'bg-zinc-900 text-white font-medium'
-                  : 'text-zinc-600 hover:bg-zinc-100'
-              )}
+            <div
+              className="flex items-center gap-0.5 max-w-[140px] sm:max-w-[200px] lg:max-w-[260px] xl:max-w-[340px] overflow-x-auto no-scrollbar rounded-md bg-zinc-100 dark:bg-zinc-900 p-0.5 border border-zinc-200 dark:border-zinc-800"
+              role="group"
+              aria-label="Chọn vòng lặp hiển thị"
             >
-              Live
-            </button>
-            {completedIterations.map((it) => (
               <button
-                key={it}
                 type="button"
-                onClick={() => onSelectIteration(it)}
+                onClick={() => onSelectIteration(null)}
+                aria-pressed={selectedIteration === null}
                 className={clsx(
-                  'px-2 py-1 rounded text-xs font-mono tabular-nums transition-colors cursor-pointer',
-                  selectedIteration === it
-                    ? 'bg-zinc-900 text-white font-medium'
-                    : 'text-zinc-600 hover:bg-zinc-100'
+                  'px-2 py-0.5 rounded text-xs font-mono tabular-nums transition-colors cursor-pointer shrink-0',
+                  selectedIteration === null
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
                 )}
               >
-                #{it}
+                Live
               </button>
-            ))}
+              {completedIterations.map((it) => (
+                <button
+                  key={it}
+                  type="button"
+                  onClick={() => onSelectIteration(it)}
+                  aria-pressed={selectedIteration === it}
+                  aria-label={`Xem vòng lặp ${it}`}
+                  className={clsx(
+                    'px-2 py-0.5 rounded text-xs font-mono tabular-nums transition-colors cursor-pointer shrink-0',
+                    selectedIteration === it
+                      ? 'bg-zinc-900 dark:bg-blue-600 text-white font-semibold'
+                      : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                  )}
+                >
+                  #{it}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -148,28 +174,48 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-600 hover:text-zinc-950 text-xs font-sans transition-colors cursor-pointer"
+          aria-label="Mở thanh lệnh nhanh (Ctrl+K)"
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-sans transition-colors cursor-pointer"
           title="Mở thanh lệnh nhanh (Ctrl+K)"
         >
-          <Search size={12} className="text-zinc-400" />
-          <span className="text-[11px]">Lệnh...</span>
-          <kbd className="text-[10px] bg-white border border-zinc-200 rounded px-1 font-mono text-zinc-500">⌘K</kbd>
+          <Search size={13} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
+          <span>Lệnh...</span>
+          <kbd className="text-[11px] bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded px-1 font-mono text-zinc-600 dark:text-zinc-300">
+            ⌘K
+          </kbd>
         </button>
 
         {/* Presentation Mode Toggle */}
         <button
           type="button"
           onClick={onTogglePresentationMode}
+          aria-pressed={isPresentationMode}
+          aria-label={isPresentationMode ? 'Tắt chế độ trình chiếu hội đồng' : 'Bật chế độ trình chiếu hội đồng'}
           className={clsx(
-            'px-2 py-1 rounded border text-xs font-sans font-medium transition-colors cursor-pointer flex items-center gap-1',
+            'px-2.5 py-1 rounded-md border text-xs font-sans font-medium transition-colors cursor-pointer flex items-center gap-1.5',
             isPresentationMode
-              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-              : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700'
+              ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
+              : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
           )}
-          title="Chế độ Trình chiếu hội đồng (Phóng to cỡ chữ, tối đa chiều ngang)"
+          title="Chế độ Trình chiếu hội đồng (Phóng to cỡ chữ, thu gọn thanh bên)"
         >
-          <Monitor size={12} />
-          <span className="hidden md:inline text-[11px]">{isPresentationMode ? 'Đang trình chiếu' : 'Trình chiếu'}</span>
+          <Monitor size={13} aria-hidden="true" />
+          <span className="hidden md:inline">{isPresentationMode ? 'Đang trình chiếu' : 'Trình chiếu'}</span>
+        </button>
+
+        {/* Theme Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          className="p-1.5 border border-zinc-300 dark:border-zinc-700 rounded-md bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+        >
+          {theme === 'dark' ? (
+            <Sun size={14} aria-hidden="true" />
+          ) : (
+            <Moon size={14} aria-hidden="true" />
+          )}
         </button>
 
         {/* Settings gear */}
@@ -178,13 +224,17 @@ export function Topbar({
             ref={settingsButtonRef}
             type="button"
             onClick={() => setShowConfigPopover((p) => !p)}
+            aria-label="Cấu hình tham số thử nghiệm"
+            aria-expanded={showConfigPopover}
             className={clsx(
-              'p-1.5 border rounded-md transition-colors cursor-pointer text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900',
-              showConfigPopover ? 'bg-zinc-100 border-zinc-400 text-zinc-900' : 'border-zinc-300'
+              'p-1.5 border rounded-md transition-colors cursor-pointer text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+              showConfigPopover
+                ? 'bg-zinc-100 dark:bg-zinc-800 border-zinc-400 dark:border-zinc-600'
+                : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900'
             )}
             title="Cấu hình tham số"
           >
-            <Settings2 size={14} />
+            <Settings2 size={14} aria-hidden="true" />
           </button>
 
           <CampaignConfigPopover
@@ -201,23 +251,25 @@ export function Topbar({
           />
         </div>
 
-        {/* Primary CTA (Vercel/Linear dark button) */}
+        {/* Primary CTA */}
         {campaign.is_running ? (
           <button
             type="button"
             onClick={handleAbort}
+            aria-label="Dừng tiến trình thử nghiệm"
             className="px-3 py-1.5 rounded-md text-xs font-medium bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
           >
-            <Square size={11} className="fill-current" />
+            <Square size={11} className="fill-current" aria-hidden="true" />
             <span>Dừng (Abort)</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={handleStart}
-            className="px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+            aria-label="Bắt đầu chạy thử nghiệm"
+            className="px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
           >
-            <Play size={11} className="fill-current" />
+            <Play size={11} className="fill-current" aria-hidden="true" />
             <span>Bắt đầu</span>
           </button>
         )}

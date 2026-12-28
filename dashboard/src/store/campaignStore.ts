@@ -646,9 +646,88 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
       localStorage.setItem('aiwatf_campaign_started_at', String(mockStartEpoch));
     }
 
+    const mockSessionsList: SessionSummary[] =
+      state.sessionsList.length > 0
+        ? state.sessionsList
+        : [
+            {
+              session_id: 'mock_session_ucb_llm',
+              filename: 'campaign_ucb_llm_20261204.json',
+              timestamp: now - 300,
+              created_at_human: 'Hôm nay 14:20',
+              mode: 'live',
+              env_type: 'vmware',
+              defender_mode: 'active',
+              monitoring_scope: 'sysmon+wazuh',
+              algorithm: 'ucb_llm',
+              snapshot_name: 'Clean_Baseline',
+              target_score: 80,
+              best_score: 92.0,
+              total_iterations: 4,
+              current_iteration: 4,
+              status: 'COMPLETED',
+              iterations_summary: mockHistory.map((rec, idx) => ({
+                iteration: rec.iteration,
+                score: idx === 3 ? 92.0 : rec.scorecard.total_weighted_score,
+                selected_tactic: rec.selected_tactic,
+                classification_status: rec.classification_status,
+                timestamp: rec.timestamp,
+                slot_configuration: rec.slot_configuration,
+              })),
+            },
+            {
+              session_id: 'mock_session_ucb_only',
+              filename: 'campaign_ucb_only_20261204.json',
+              timestamp: now - 1800,
+              created_at_human: 'Hôm nay 13:55',
+              mode: 'live',
+              env_type: 'vmware',
+              defender_mode: 'active',
+              monitoring_scope: 'sysmon+wazuh',
+              algorithm: 'ucb_only',
+              snapshot_name: 'Clean_Baseline',
+              target_score: 80,
+              best_score: 68.5,
+              total_iterations: 4,
+              current_iteration: 4,
+              status: 'COMPLETED',
+              iterations_summary: [
+                {
+                  iteration: 1,
+                  score: 38.0,
+                  selected_tactic: 'SLOT_1_01',
+                  classification_status: 'Static_Blocked',
+                  timestamp: new Date(Date.now() - 1800000).toISOString(),
+                },
+                {
+                  iteration: 2,
+                  score: 49.0,
+                  selected_tactic: 'SLOT_2_01',
+                  classification_status: 'Behavioral_Alert',
+                  timestamp: new Date(Date.now() - 1700000).toISOString(),
+                },
+                {
+                  iteration: 3,
+                  score: 58.5,
+                  selected_tactic: 'SLOT_3_01',
+                  classification_status: 'Behavioral_Alert',
+                  timestamp: new Date(Date.now() - 1600000).toISOString(),
+                },
+                {
+                  iteration: 4,
+                  score: 68.5,
+                  selected_tactic: 'SLOT_4_02',
+                  classification_status: 'Callback_Established',
+                  timestamp: new Date(Date.now() - 1500000).toISOString(),
+                },
+              ],
+            },
+          ];
+
     set({
       isMockActive: true,
       liveBackup,
+      sessionsList: mockSessionsList,
       campaign: {
         mode: 'live',
         current_iteration: 3,
@@ -885,6 +964,8 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
     // Clean reset pipeline and past state when starting brand new campaign
     if (!state.campaign.is_running) {
       set({
+        selectedSessionId: null,
+        historicalSessionData: null,
         steps: INITIAL_STEPS.map((s) => ({ ...s, status: 'PENDING', duration_ms: undefined, error: undefined })),
         selectedIteration: null,
         currentScorecard: null,
@@ -1021,6 +1102,10 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
   historicalSessionData: null,
 
   fetchSessionsList: async () => {
+    const state = get();
+    if (state.isMockActive && state.sessionsList.length > 0) {
+      return;
+    }
     set({ isLoadingSessions: true });
     try {
       const res = await fetch(buildApiUrl('api/sessions'));

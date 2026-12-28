@@ -1,37 +1,125 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-severity-critical: #dc2626;
+  --color-severity-high: #ea580c;
+  --color-severity-medium: #d97706;
+  --color-severity-low: #059669;
 }
 
 :root {
-  /* 90% Diện tích: Hệ màu trung tính (Zinc/Neutral) */
-  --bg-app: #FAFAFA;           /* Nền khung tổng tạo chiều sâu 2 lớp */
-  --bg-sidebar: #F8F9FA;       /* Xám cực nhạt, phân tách nhẹ với vùng nội dung */
-  --bg-canvas: #FFFFFF;        /* Bề mặt thẻ / bảng dữ liệu trắng sạch */
-  --bg-subtle: #F4F4F5;        /* Nền hover, ô header bảng, code block */
-  --border-hairline: #E4E4E7;  /* Đường kẻ 1px chia vùng */
-  --border-strong: #D4D4D8;    /* Viền input, nút bấm */
+  /* Light Mode — WCAG AA (>= 4.5:1 text contrast) */
+  --bg-app: #F8FAFC;
+  --bg-sidebar: #F8F9FA;
+  --bg-canvas: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --border-hairline: #E2E8F0;
+  --border-strong: #CBD5E1;
 
-  /* Phân cấp chữ (Typography Hierarchy) */
-  --text-primary: #09090B;     /* Tiêu đề, số liệu chính */
-  --text-secondary: #52525B;   /* Nhãn phụ, mô tả */
-  --text-muted: #A1A1AA;       /* Metadata, timestamp, nhãn cột bảng */
+  --text-primary: #09090B;
+  --text-secondary: #3F3F46;
+  --text-muted: #52525B;
 
-  /* 10% Diện tích: Màu tín hiệu (chỉ dùng cho trạng thái thực) */
-  --accent-brand: #18181B;     /* Nút chính màu đen than (kiểu Linear/Vercel) */
-  --accent-active: #2563EB;    /* Đang chạy / Tab active / Đường biểu đồ chính */
-  --status-success: #059669;   /* Đạt ngưỡng / Kết nối ổn định */
-  --status-warning: #D97706;   /* Cảnh báo / Điểm phạt nhẹ */
-  --status-danger: #DC2626;    /* Lỗi / Bị chặn / Trừ điểm nặng */
+  --accent-brand: #18181B;
+  --accent-active: #1E40AF;
+  --status-success: #047857;
+  --status-warning: #B45309;
+  --status-danger: #B91C1C;
+}
+
+.dark {
+  /* Dark Mode — SOC Obsidian / Zinc */
+  --bg-app: #09090B;
+  --bg-sidebar: #0C0C0F;
+  --bg-canvas: #111114;
+  --bg-subtle: #18181B;
+  --border-hairline: #27272A;
+  --border-strong: #3F3F46;
+
+  --text-primary: #F8FAFC;
+  --text-secondary: #D4D4D8;
+  --text-muted: #A1A1AA;
+
+  --accent-brand: #F8FAFC;
+  --accent-active: #3B82F6;
+  --status-success: #10B981;
+  --status-warning: #F59E0B;
+  --status-danger: #EF4444;
+}
+
+html {
+  font-size: 16px;
+  scroll-padding-top: 3.5rem;
+}
+
+html.presentation-mode {
+  font-size: 19.5px;
+}
+
+html.a4-capture-mode {
+  font-size: var(--a4-root-font-size, 21.5px);
+}
+
+.a4-clean-capture [data-capture-hide='true'] {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .a4-no-print {
+    display: none !important;
+  }
+
+  .a4-capture-backdrop {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .a4-capture-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    transform: none !important;
+  }
+
+  .a4-capture-scaler {
+    height: auto !important;
+    width: 100% !important;
+  }
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 .surface-panel {
-  background-color: #FFFFFF;
-  border: 1px solid rgba(228, 228, 231, 0.9);
-  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+}
+
+.dark .surface-panel {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .dot-grid-subtle {
@@ -39,16 +127,28 @@
   background-size: 20px 20px;
 }
 
-body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+.dark .dot-grid-subtle {
+  background-image: radial-gradient(#27272A 1px, transparent 1px);
+}
+
+/* Global accessible keyboard focus indicator */
+:focus-visible {
+  outline: 2px solid var(--accent-active);
+  outline-offset: 2px;
 }
 
 /* Ensure tabular numbers everywhere across numeric displays */
 .tabular-nums, .font-mono {
   font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly while keeping scrollability */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Slim professional scrollbar */
@@ -60,11 +160,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D4D4D8;
+  background: var(--border-strong);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #A1A1AA;
+  background: var(--text-muted);
 }
 
 /* Dynamic Pipeline Bar Animations */
@@ -107,14 +207,6 @@ body {
   animation: svg-flow 1.2s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-pipeline-beam,
-  .animate-step-flash,
-  .animate-svg-flow {
-    animation: none !important;
-  }
-}
-
 /* Pipeline Flow Connector Pulsing Wave */
 @keyframes flow-dash {
   to {
@@ -127,8 +219,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-pipeline-beam,
+  .animate-step-flash,
+  .animate-svg-flow,
   .animate-flow-dash {
-    animation: none;
+    animation: none !important;
   }
 }
-
