@@ -38,8 +38,9 @@ node_modules/
 logs/
 *.log
 
-# Artifacts (compiled binaries, payloads, sessions)
-artifacts/
+# Artifacts (compiled binaries, payloads; keep tracked history JSONs)
+artifacts/*
+!artifacts/history/
 
 # Database
 experiments.db
@@ -83,7 +84,7 @@ SysWhispers2/
 # Knowledge store (not used in current workflow)
 knowledge_store/
 
-# Session data (generated during campaign runs)
+# Session pointer / legacy temp dir (tracked history lives in artifacts/history/)
 artifacts/campaign_session.json
 artifacts/sessions/
 

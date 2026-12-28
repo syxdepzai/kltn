@@ -9,6 +9,8 @@ import base64
 import json
 import logging
 import mimetypes
+import os
+import re
 import sqlite3
 import sys
 import threading
@@ -127,10 +129,20 @@ def _get_steps_for_sync() -> List[Dict[str, Any]]:
     return synced
 
 SESSION_FILE = Path(__file__).parent / "artifacts" / "campaign_session.json"
-SESSIONS_DIR = Path(__file__).parent / "artifacts" / "sessions"
+SESSIONS_DIR = Path(__file__).parent / "artifacts" / "history"
 SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
 BUILT_ARTIFACTS_DIR = (Path(__file__).parent / "artifacts" / "built").resolve()
 BUILT_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+
+_REPO_PARENT_FIGURES = (Path(__file__).resolve().parent.parent / "figures")
+if not _REPO_PARENT_FIGURES.exists():
+    _downloads_figures = Path.home() / "Downloads" / "figures"
+    if _downloads_figures.exists():
+        _REPO_PARENT_FIGURES = _downloads_figures
+FIGURES_DIR = Path(os.environ.get("AIWATF_FIGURES_DIR", str(_REPO_PARENT_FIGURES))).resolve()
+_FIGURE_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.png$")
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_MAX_FIGURE_BYTES = 25 * 1024 * 1024
 
 current_session_id: Optional[str] = None
 
@@ -181,7 +193,11 @@ def load_session_from_disk():
     global state_store, current_session_id
     SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
 
-    session_files = sorted(SESSIONS_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True)
+    session_files = sorted(
+        SESSIONS_DIR.glob("*.json"),
+        key=lambda x: (int(x.stat().st_mtime) // 10, x.name),
+        reverse=True,
+    )
     target_file = session_files[0] if session_files else (SESSION_FILE if SESSION_FILE.exists() else None)
 
     if target_file and target_file.exists():
@@ -355,7 +371,7 @@ async def list_sessions():
                 })
             except Exception as e:
                 logger.warning(f"Error reading session file {f}: {e}")
-    results.sort(key=lambda x: x["timestamp"], reverse=True)
+    results.sort(key=lambda x: (int(x["timestamp"]) // 10, x["session_id"]), reverse=True)
     return {"sessions": results}
 
 
@@ -400,6 +416,57 @@ async def delete_session(session_id: str):
 async def get_env_info():
     """Get detected environment telemetry (Target IP, Defender version, Sensors)."""
     return state_store.get("env_info", {})
+
+
+class FigureSaveRequest(BaseModel):
+    filename: str
+    data_url: str
+
+
+@app.get("/api/figures/status")
+@app.get("/api/api/figures/status")
+async def get_figures_status():
+    """Report target LaTeX figures directory availability."""
+    return {
+        "status": "ok",
+        "figures_dir": str(FIGURES_DIR),
+        "exists": FIGURES_DIR.is_dir(),
+    }
+
+
+@app.post("/api/figures/save")
+@app.post("/api/api/figures/save")
+async def save_figure_png(payload: FigureSaveRequest):
+    """Overwrite or create a PNG screenshot inside the configured LaTeX figures directory."""
+    clean_name = (payload.filename or "").strip()
+    if not _FIGURE_FILENAME_RE.match(clean_name) or ".." in clean_name:
+        raise HTTPException(status_code=400, detail="Invalid PNG filename")
+
+    target_path = (FIGURES_DIR / clean_name).resolve()
+    if not target_path.is_relative_to(FIGURES_DIR) or target_path.parent != FIGURES_DIR:
+        raise HTTPException(status_code=400, detail="Target path outside figures directory")
+
+    encoded = (payload.data_url or "").strip()
+    if "," in encoded and encoded.startswith("data:"):
+        encoded = encoded.split(",", 1)[1]
+
+    try:
+        raw_bytes = base64.b64decode(encoded, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid base64 image payload")
+
+    if len(raw_bytes) > _MAX_FIGURE_BYTES or not raw_bytes.startswith(_PNG_MAGIC):
+        raise HTTPException(status_code=400, detail="Payload is not a valid PNG under 25MB")
+
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    target_path.write_bytes(raw_bytes)
+    logger.info(f"Saved LaTeX figure: {target_path} ({len(raw_bytes)} bytes)")
+    return {
+        "status": "ok",
+        "filename": clean_name,
+        "path": str(target_path),
+        "bytes": len(raw_bytes),
+    }
 
 
 _SHELL_UNSAFE_CHARS = set("'\"`$;|&<>()\r\n\t\0")
@@ -461,8 +528,8 @@ def _list_local_built_artifacts() -> List[Dict[str, Any]]:
         for f in base_dir.glob("**/*"):
             if not f.is_file() or f.name.startswith("."):
                 continue
-            # Skip session files, databases, and logs
-            if f.name.endswith((".db", ".db-journal")) or "sessions" in f.parts:
+            # Skip session/history files, databases, and logs
+            if f.name.endswith((".db", ".db-journal")) or "sessions" in f.parts or "history" in f.parts:
                 continue
             if f.name in ("campaign_session.json", "package.json"):
                 continue
